@@ -1,17 +1,20 @@
 import { NextResponse } from 'next/server';
-import { db, now } from '@/lib/db';
 import {
-  getSession,
-  getLatestDraftParagraph,
-  getCommittedDraftParagraph,
+  getWorkSession,
+  findOrCreateSlot,
+  getLatestDraftAtCoord,
+  getCommittedDraftAtCoord,
   getCommittedBodyParagraphs,
-  getAllTurns,
+  listAllTurnsForSession,
   getHelpCount,
   getRevisionCount,
-  getNextTurnIdx,
-  getLatestCalibration,
-  touchSession,
-} from '@/lib/queries';
+  nextTurnIdx,
+  getLatestSignalsTurn,
+  insertStudentTurn,
+  insertAssistantTurn,
+  touchWorkSession,
+} from '@/lib/queries_v3';
+import { getSessionOwner } from '@/lib/v3_helpers';
 import { buildSystemPrompt } from '@/lib/persona';
 import {
   calibrate,
@@ -20,31 +23,32 @@ import {
 } from '@/lib/calibrator';
 import { callClaude, evaluateDraft, type ChatMessage } from '@/lib/claude';
 import type {
-  TurnRequestInput,
-  Phase,
   Tone,
   Domain,
   Signals,
   CurriculumSignals,
   HelpDomain,
   PrecedingContent,
+  TurnRequestInput,
 } from '@/lib/types';
+import type { V3SlotPhase } from '@/lib/types_v3';
 
 const VALID_TRIGGERS = ['submit', 'help'] as const;
 const VALID_HELP_DOMAINS: HelpDomain[] = ['idea', 'writing', 'both'];
 
-// POST /api/sessions/[id]/turn
-//   trigger='help'   → 학생이 helpDomain 명시 선택 → 그 영역만 친구가 응답
-//   trigger='submit' → 시스템이 자동 평가 (evaluateDraft + calibrate) + 게임 페르소나 응답
+// POST /api/sessions/[id]/turn — v3
+//   trigger='help'   → 학생이 helpDomain 선택, AI가 그 영역만 응답
+//   trigger='submit' → 자동 평가(evaluateDraft + calibrate) + 게임 페르소나 응답
+//
+// v2 frontend contract 보존 — phase, paragraphIdx 입력 / studentTurnId, assistantTurnId, calibration 출력.
+// 내부적으로는 slot_id로 변환하고, calibration row 대신 assistant turn의 signals_json 컬럼 사용.
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await getSession(id);
-  if (!session) {
-    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-  }
+  const session = await getWorkSession(id);
+  if (!session) return NextResponse.json({ error: 'Session not found' }, { status: 404 });
 
   let body: TurnRequestInput;
   try {
@@ -54,7 +58,6 @@ export async function POST(
   }
 
   const { trigger, helpDomain, studentMessage } = body;
-  // 클라이언트 입력 우선, 없으면 서버 환경변수 fallback
   const apiKey = body.apiKey?.trim() || process.env.ANTHROPIC_API_KEY;
 
   if (!apiKey) {
@@ -76,25 +79,17 @@ export async function POST(
     return NextResponse.json({ error: '이미 종료된 세션입니다.' }, { status: 409 });
   }
 
-  // ─── help 카드 잔여 검증 ───
-  // body: 같은 paragraph_idx 단위 / 그 외: phase 단위
+  const phase = session.current_phase as Exclude<V3SlotPhase, never>;
+  // body 페이즈에서 paragraphIdx가 없으면 본론 전체 모드 (UX 단순화)
+  const isBodyAllMode =
+    phase === 'body' && (body.paragraphIdx === null || body.paragraphIdx === undefined);
+  const paragraphIdx = typeof body.paragraphIdx === 'number' ? body.paragraphIdx : 0;
+
+  // help 카드 잔여 검증 (HELP_LIMIT=2)
   if (trigger === 'help') {
-    const phaseForCount = session.current_phase as Phase;
-    const paraForCount =
-      phaseForCount === 'body' && body.paragraphIdx !== null && body.paragraphIdx !== undefined
-        ? Number(body.paragraphIdx)
-        : null;
+    const paraForCount = phase === 'body' && !isBodyAllMode ? paragraphIdx : null;
     const HELP_LIMIT = 2;
-    const allTurnsForLimit = await getAllTurns(id);
-    const usedHelp = allTurnsForLimit.filter((t) => {
-      if (t.role !== 'student') return false;
-      if (t.triggered_by !== 'help') return false;
-      if (t.phase !== phaseForCount) return false;
-      if (phaseForCount === 'body') {
-        return t.paragraph_idx === paraForCount;
-      }
-      return true;
-    }).length;
+    const usedHelp = await getHelpCount(id, phase as V3SlotPhase, paraForCount);
     if (usedHelp >= HELP_LIMIT) {
       return NextResponse.json(
         {
@@ -106,71 +101,63 @@ export async function POST(
     }
   }
 
-  const phase = session.current_phase as Exclude<Phase, 'done'>;
-  // body 페이즈는 paragraphIdx가 없으면 본론 전체 모드 (UX 단순화)
-  const isBodyAllMode =
-    phase === 'body' && (body.paragraphIdx === null || body.paragraphIdx === undefined);
-  const paragraphIdx = typeof body.paragraphIdx === 'number' ? body.paragraphIdx : 0;
-
-  // ─── 학생 turn 저장 ───
-  // body 전체 모드 — 모든 paragraph의 최신 draft를 합침
-  let latestDraft: Awaited<ReturnType<typeof getLatestDraftParagraph>> = null;
+  // ─── draft 텍스트 결정 ───
+  // body 전체 모드 — 모든 paragraph의 최신 draft 합침
+  let latestDraftId: number | null = null;
   let combinedDraftText = '';
   if (isBodyAllMode) {
-    // 본론 모든 paragraph (0~4) 중 작성된 것 합침
     const parts: string[] = [];
     for (let i = 0; i < 5; i++) {
-      const d = await getLatestDraftParagraph(id, phase, i);
+      const d = await getLatestDraftAtCoord(id, 'body' as V3SlotPhase, i);
       if (d?.content?.trim()) {
         parts.push(`(${i + 1}문단) ${d.content}`);
-        if (!latestDraft) latestDraft = d; // 대표 draft (logging용)
+        if (latestDraftId === null) latestDraftId = d.id;
       }
     }
     combinedDraftText = parts.join('\n\n');
   } else {
-    latestDraft = await getLatestDraftParagraph(id, phase, paragraphIdx);
-    combinedDraftText = latestDraft?.content || '';
+    const d = await getLatestDraftAtCoord(id, phase as V3SlotPhase, paragraphIdx);
+    latestDraftId = d?.id ?? null;
+    combinedDraftText = d?.content || '';
   }
   const studentContent = studentMessage?.trim() || combinedDraftText || '';
 
   if (!studentContent.trim()) {
-    return NextResponse.json(
-      { error: '먼저 글을 조금이라도 써 주세요.' },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: '먼저 글을 조금이라도 써 주세요.' }, { status: 400 });
   }
 
-  const studentIdx = await getNextTurnIdx(id);
-  const studentTurnResult = await db.execute({
-    sql: `INSERT INTO turns
-            (session_id, idx, phase, paragraph_idx, role, content,
-             triggered_by, help_domain, related_draft_id, timestamp)
-          VALUES (?, ?, ?, ?, 'student', ?, ?, ?, ?, ?)`,
-    args: [
-      id,
-      studentIdx,
-      phase,
-      // body 전체 모드면 paragraph_idx=null, 단일 모드면 idx
-      phase === 'body' && !isBodyAllMode ? paragraphIdx : null,
-      studentContent,
-      trigger,
-      trigger === 'help' ? (helpDomain ?? null) : null,
-      latestDraft?.id ?? null,
-      now(),
-    ],
+  // ─── 학생 turn 저장 ───
+  // body 전체 모드면 paragraph_idx=null → slot은 임의로 (body, 0) 사용
+  // 단일 모드면 (phase, paragraphIdx) 슬롯 사용
+  const owner = await getSessionOwner(id);
+  const slotPhase = phase as V3SlotPhase;
+  const slotParaIdx = phase === 'body' ? paragraphIdx : 0;
+  const slot = await findOrCreateSlot(id, slotPhase, slotParaIdx, owner);
+
+  const studentIdx = await nextTurnIdx(id);
+  const studentTurn = await insertStudentTurn({
+    slotId: slot.id,
+    idxInSession: studentIdx,
+    content: studentContent,
+    triggeredBy: trigger as 'submit' | 'help',
+    helpDomain: trigger === 'help' ? (helpDomain ?? undefined) : undefined,
+    relatedDraftId: latestDraftId,
   });
-  const studentTurnId = Number(studentTurnResult.lastInsertRowid);
+  const studentTurnId = studentTurn.id;
 
   // ─── preceding 컨텍스트 수집 ───
   const preceding: PrecedingContent = {};
   if (phase !== 'intro') {
-    const introCommit = await getCommittedDraftParagraph(id, 'intro', 0);
+    const introCommit = await getCommittedDraftAtCoord(id, 'intro' as V3SlotPhase, 0);
     if (introCommit) preceding.intro = introCommit.content;
   }
   if (phase === 'body' && paragraphIdx > 0) {
     const allBody = await getCommittedBodyParagraphs(id);
+    // committed slot.paragraph_idx 기반 정렬 — getCommittedBodyParagraphs가 이미 정렬해줌
+    // draft 자체엔 paragraph_idx가 없으므로 좌표 기반 필터링을 위해 slot 재조회 필요
+    // 단순화: committed body draft 모두 가져온 후, 좌표 순서로 paragraphIdx-1까지만 사용
     preceding.bodyParagraphs = allBody
-      .filter((p) => p.paragraph_idx < paragraphIdx)
+      .slice(0, paragraphIdx)
       .map((p) => p.content);
   }
   if (phase === 'conclusion' || phase === 'title') {
@@ -178,7 +165,7 @@ export async function POST(
     preceding.bodyParagraphs = allBody.map((p) => p.content);
   }
   if (phase === 'title') {
-    const conclCommit = await getCommittedDraftParagraph(id, 'conclusion', 0);
+    const conclCommit = await getCommittedDraftAtCoord(id, 'conclusion' as V3SlotPhase, 0);
     if (conclCommit) preceding.conclusion = conclCommit.content;
   }
 
@@ -188,18 +175,15 @@ export async function POST(
   let weakestViolationLabel: string | null = null;
   let signals: Signals = {};
   let curriculumSignals: CurriculumSignals | null = null;
-  let calibrationId: number | null = null;
   let readyForNext = false;
 
-  if (trigger === 'submit' && (latestDraft || isBodyAllMode)) {
-    // LLM 평가 (5 평가요소 + 헌법 신호)
-    // body 전체 모드면 combinedDraftText 사용, 단일 모드면 latestDraft.content
-    const evalDraftText = isBodyAllMode ? combinedDraftText : (latestDraft?.content ?? '');
+  if (trigger === 'submit' && (latestDraftId !== null || isBodyAllMode)) {
+    const evalDraftText = isBodyAllMode ? combinedDraftText : combinedDraftText;
     try {
       const evalResult = await evaluateDraft({
         apiKey,
         draftText: evalDraftText,
-        phase,
+        phase: phase as Exclude<V3SlotPhase, 'done'>,
         topic: session.topic,
         paragraphIdx: phase === 'body' && !isBodyAllMode ? paragraphIdx : undefined,
         preceding,
@@ -210,34 +194,31 @@ export async function POST(
       console.warn('[turn] evaluateDraft failed:', err);
     }
 
-    // 행동 신호
     signals.help_request_count = await getHelpCount(
       id,
-      phase,
+      phase as V3SlotPhase,
       phase === 'body' && !isBodyAllMode ? paragraphIdx : null
     );
     signals.self_revision_count = await getRevisionCount(
       id,
-      phase,
+      phase as V3SlotPhase,
       phase === 'body' && !isBodyAllMode ? paragraphIdx : null
     );
     signals.response_complexity = computeResponseComplexity(evalDraftText);
     signals.lexical_diversity = computeLexicalDiversity(evalDraftText);
 
-    // 본론에서 학생이 지금까지 채운 paragraph 수 (정석 3문단 미만 페널티 신호)
     let bodyCommittedCount: number | undefined;
     if (phase === 'body') {
       let count = 0;
       for (let i = 0; i < 5; i++) {
-        const d = await getLatestDraftParagraph(id, 'body', i);
+        const d = await getLatestDraftAtCoord(id, 'body' as V3SlotPhase, i);
         if (d?.content?.trim()) count += 1;
       }
       bodyCommittedCount = count;
     }
 
-    // calibrate
     const calib = calibrate({
-      phase,
+      phase: phase as Exclude<V3SlotPhase, 'done'>,
       paragraphIdx: phase === 'body' && !isBodyAllMode ? paragraphIdx : undefined,
       signals,
       curriculumSignals,
@@ -247,52 +228,24 @@ export async function POST(
     nextDomain = calib.nextDomain;
     weakestViolationLabel = calib.weakestViolationLabel;
     readyForNext = calib.readyForNext;
-
-    // calibration 저장
-    const calibRow = await db.execute({
-      sql: `INSERT INTO calibrations
-              (session_id, phase, paragraph_idx, trigger, draft_id,
-               signals_json, curriculum_signals_json, next_tone, next_domain,
-               weakest_violation_label, timestamp)
-            VALUES (?, ?, ?, 'submit', ?, ?, ?, ?, ?, ?, ?)`,
-      args: [
-        id,
-        phase,
-        phase === 'body' && !isBodyAllMode ? paragraphIdx : null,
-        latestDraft?.id ?? 0,
-        JSON.stringify(signals),
-        curriculumSignals ? JSON.stringify(curriculumSignals) : null,
-        nextTone,
-        nextDomain,
-        weakestViolationLabel,
-        now(),
-      ],
-    });
-    calibrationId = Number(calibRow.lastInsertRowid);
   } else if (trigger === 'help') {
-    // help는 calibrator 안 부름. 직전 calibration의 tone 유지 + helpDomain → domain.
-    const lastCalib = await getLatestCalibration(id);
-    nextTone = (lastCalib?.next_tone as Tone) ?? 'less-annoying';
+    // help는 calibrator 안 부름 — 직전 signals turn에서 tone 유지 + helpDomain → domain
+    const lastSig = await getLatestSignalsTurn(id);
+    nextTone = (lastSig?.tone as Tone) ?? 'less-annoying';
     nextDomain =
-      helpDomain === 'idea'
-        ? 'idea'
-        : helpDomain === 'writing'
-          ? 'writing'
-          : 'idea';
-    weakestViolationLabel = lastCalib?.weakest_violation_label ?? null;
+      helpDomain === 'idea' ? 'idea' : helpDomain === 'writing' ? 'writing' : 'idea';
+    weakestViolationLabel = lastSig?.weakest_violation_label ?? null;
   }
 
-  // ─── revision 메타데이터 계산 ───
-  // 같은 phase + paragraph_idx에서 학생이 **이전에** 평가/도움을 요청한 횟수.
-  // 주의: 위에서 이미 현재 student turn을 INSERT 했으므로 allTurns에 그 row가 포함된다.
-  //       revision 카운트와 previousVersion 산정에서는 반드시 그 row를 제외한다.
-  //       (제외 안 하면 첫 제출인데도 "2번째 / 이전 버전" 모드로 잘못 진입)
-  const allTurns = await getAllTurns(id);
+  // ─── revision 메타데이터 (v2 동작 보존) ───
+  // 같은 phase + paragraph_idx의 이전 student turn 수 (현재 student turn 제외)
+  const allTurns = await listAllTurnsForSession(id);
   const sameContextAllTurns = allTurns.filter((t) => {
     if (t.phase !== phase) return false;
     if (phase === 'body') {
       const targetIdx = isBodyAllMode ? null : paragraphIdx;
-      return t.paragraph_idx === targetIdx;
+      // v3는 slot.paragraph_idx로만 식별 — body 전체 모드는 paragraphIdx=0 슬롯에 저장됨
+      return targetIdx === null ? true : t.paragraph_idx === targetIdx;
     }
     return true;
   });
@@ -301,16 +254,37 @@ export async function POST(
   );
   const revisionIdx = priorStudentTurns.length;
   const previousVersion =
-    revisionIdx > 0
-      ? priorStudentTurns[priorStudentTurns.length - 1].content
-      : null;
+    revisionIdx > 0 ? priorStudentTurns[priorStudentTurns.length - 1].content : null;
 
   // ─── 시스템 프롬프트 빌드 + LLM 호출 ───
+  // buildSystemPrompt는 session 객체에서 persona_name/grade/topic을 읽음 → v3에서 보강
+  const ownerInfo = owner
+    ? await (async () => {
+        const { db } = await import('@/lib/db');
+        const r = await db.execute({
+          sql: 'SELECT real_name, nickname, grade FROM members WHERE member_id = ?',
+          args: [owner],
+        });
+        return r.rows[0] as unknown as { real_name: string; nickname: string | null; grade: number } | undefined;
+      })()
+    : undefined;
+  const sessionForPrompt = {
+    id: session.id,
+    persona_name: ownerInfo?.nickname ?? ownerInfo?.real_name ?? '학생',
+    grade: ownerInfo?.grade ?? 5,
+    topic: session.topic,
+    title: session.title ?? null,
+    started_at: session.started_at,
+    last_updated: session.last_updated,
+    status: 'active' as const,
+    current_phase: phase as 'intro' | 'body' | 'conclusion' | 'title' | 'done',
+  };
+
   const systemPrompt = buildSystemPrompt({
-    session,
+    session: sessionForPrompt,
     tone: nextTone,
     domain: nextDomain,
-    phase,
+    phase: phase as Exclude<V3SlotPhase, 'done'>,
     paragraphIdx: phase === 'body' && !isBodyAllMode ? paragraphIdx : null,
     weakestViolationLabel,
     preceding,
@@ -320,9 +294,6 @@ export async function POST(
     readyForNext,
   });
 
-  // history 정리: 같은 phase·paragraph 컨텍스트 내에서
-  // (직전 student turn 1개 + 직전 assistant turn 1개) + **현재 student turn**만 보낸다.
-  // 첫 제출이면 history는 현재 student turn 하나뿐. → LLM이 "또 같은 거 봤네" 환각 안 함.
   const lastPriorStudent = priorStudentTurns[priorStudentTurns.length - 1];
   const priorAssistants = sameContextAllTurns.filter((t) => t.role === 'assistant');
   const lastPriorAssistant = priorAssistants[priorAssistants.length - 1];
@@ -357,35 +328,29 @@ export async function POST(
     );
   }
 
-  // ─── assistant turn 저장 ───
+  // ─── assistant turn 저장 (signals_json 등 calibration 컬럼 흡수) ───
   const assistantIdx = studentIdx + 1;
-  const assistantResult = await db.execute({
-    sql: `INSERT INTO turns
-            (session_id, idx, phase, paragraph_idx, role, content,
-             triggered_by, help_domain, related_draft_id, calibration_id,
-             tone, domain, timestamp)
-          VALUES (?, ?, ?, ?, 'assistant', ?, ?, ?, ?, ?, ?, ?, ?)`,
-    args: [
-      id,
-      assistantIdx,
-      phase,
-      phase === 'body' && !isBodyAllMode ? paragraphIdx : null,
-      assistantMessage,
-      trigger,
-      trigger === 'help' ? (helpDomain ?? null) : null,
-      latestDraft?.id ?? null,
-      calibrationId,
-      nextTone,
-      nextDomain,
-      now(),
-    ],
+  const assistantTurn = await insertAssistantTurn({
+    slotId: slot.id,
+    idxInSession: assistantIdx,
+    content: assistantMessage,
+    triggeredBy: trigger as 'submit' | 'help',
+    relatedDraftId: latestDraftId,
+    tone: nextTone,
+    domain: nextDomain,
+    signalsJson: trigger === 'submit' ? JSON.stringify(signals) : undefined,
+    curriculumSignalsJson:
+      trigger === 'submit' && curriculumSignals
+        ? JSON.stringify(curriculumSignals)
+        : undefined,
+    weakestViolationLabel: weakestViolationLabel ?? undefined,
   });
 
-  await touchSession(id);
+  await touchWorkSession(id);
 
   return NextResponse.json({
     studentTurnId,
-    assistantTurnId: Number(assistantResult.lastInsertRowid),
+    assistantTurnId: assistantTurn.id,
     assistantMessage,
     tone: nextTone,
     domain: nextDomain,

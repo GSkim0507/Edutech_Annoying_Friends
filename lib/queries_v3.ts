@@ -201,6 +201,110 @@ export async function findOrCreateSlot(
   return createSlot(workSessionId, phase, paragraphIdx, ownerMemberId);
 }
 
+/** v2 좌표 기반 — 해당 좌표의 최신 draft (없으면 null). slot이 없으면 null. */
+export async function getLatestDraftAtCoord(
+  workSessionId: string,
+  phase: V3SlotPhase,
+  paragraphIdx: number
+): Promise<DraftV3Row | null> {
+  const slot = await findSlot(workSessionId, phase, paragraphIdx);
+  if (!slot) return null;
+  return getLatestDraft(slot.id);
+}
+
+/** v2 좌표 기반 — 해당 좌표의 committed draft. 없으면 null. */
+export async function getCommittedDraftAtCoord(
+  workSessionId: string,
+  phase: V3SlotPhase,
+  paragraphIdx: number
+): Promise<DraftV3Row | null> {
+  const slot = await findSlot(workSessionId, phase, paragraphIdx);
+  if (!slot || slot.committed_draft_id == null) return null;
+  const r = await db.execute({
+    sql: `SELECT * FROM draft WHERE id = ?`,
+    args: [slot.committed_draft_id],
+  });
+  return (r.rows[0] as unknown as DraftV3Row) ?? null;
+}
+
+/** v2 본론 helper — 본론 committed 문단들을 paragraph_idx 오름차순으로 반환. */
+export async function getCommittedBodyParagraphs(workSessionId: string): Promise<DraftV3Row[]> {
+  const r = await db.execute({
+    sql: `SELECT d.* FROM slot s
+          JOIN draft d ON d.id = s.committed_draft_id
+          WHERE s.work_session_id = ? AND s.phase = 'body' AND s.status = 'committed'
+          ORDER BY s.paragraph_idx ASC`,
+    args: [workSessionId],
+  });
+  return r.rows as unknown as DraftV3Row[];
+}
+
+/** work_session의 모든 turn을 시간순으로 반환. slot의 (phase, paragraph_idx)도 함께. */
+export async function listAllTurnsForSession(
+  workSessionId: string
+): Promise<Array<TurnV3Row & { phase: V3SlotPhase; paragraph_idx: number }>> {
+  const r = await db.execute({
+    sql: `SELECT t.*, s.phase AS slot_phase, s.paragraph_idx AS slot_paragraph_idx
+          FROM turn t JOIN slot s ON s.id = t.slot_id
+          WHERE s.work_session_id = ?
+          ORDER BY t.idx_in_session`,
+    args: [workSessionId],
+  });
+  return r.rows.map((row) => ({
+    ...(row as unknown as TurnV3Row),
+    phase: row.slot_phase as V3SlotPhase,
+    paragraph_idx: row.slot_paragraph_idx as number,
+  }));
+}
+
+/** help 카드 사용 횟수 — student turn 중 triggered_by='help'. paragraphIdx=null이면 phase 전체. */
+export async function getHelpCount(
+  workSessionId: string,
+  phase: V3SlotPhase,
+  paragraphIdx: number | null
+): Promise<number> {
+  const baseSql = `SELECT COUNT(*) AS cnt FROM turn t JOIN slot s ON s.id = t.slot_id
+                   WHERE s.work_session_id = ? AND s.phase = ?
+                     AND t.role = 'student' AND t.triggered_by = 'help'`;
+  const r =
+    paragraphIdx === null
+      ? await db.execute({ sql: baseSql, args: [workSessionId, phase] })
+      : await db.execute({
+          sql: baseSql + ' AND s.paragraph_idx = ?',
+          args: [workSessionId, phase, paragraphIdx],
+        });
+  return Number(r.rows[0].cnt);
+}
+
+/** 자기수정 횟수 — draft.source='student_revise'. */
+export async function getRevisionCount(
+  workSessionId: string,
+  phase: V3SlotPhase,
+  paragraphIdx: number | null
+): Promise<number> {
+  const baseSql = `SELECT COUNT(*) AS cnt FROM draft d JOIN slot s ON s.id = d.slot_id
+                   WHERE s.work_session_id = ? AND s.phase = ? AND d.source = 'student_revise'`;
+  const r =
+    paragraphIdx === null
+      ? await db.execute({ sql: baseSql, args: [workSessionId, phase] })
+      : await db.execute({
+          sql: baseSql + ' AND s.paragraph_idx = ?',
+          args: [workSessionId, phase, paragraphIdx],
+        });
+  return Number(r.rows[0].cnt);
+}
+
+/** 가장 최근 assistant turn with signals_json (= v2 calibration role). 없으면 null. */
+export async function getLatestSignalsTurn(workSessionId: string): Promise<TurnV3Row | null> {
+  const r = await db.execute({
+    sql: `SELECT t.* FROM turn t JOIN slot s ON s.id = t.slot_id
+          WHERE s.work_session_id = ? AND t.role = 'assistant' AND t.signals_json IS NOT NULL
+          ORDER BY t.idx_in_session DESC LIMIT 1`,
+    args: [workSessionId],
+  });
+  return (r.rows[0] as unknown as TurnV3Row) ?? null;
+}
+
 export async function startSlotTimer(slotId: number): Promise<void> {
   await db.execute({
     sql: `UPDATE slot SET status = 'active', timer_started_at = ? WHERE id = ?`,
