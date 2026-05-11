@@ -113,29 +113,53 @@ export async function POST(
   let nextPhase: V3SlotPhase | 'done' = phase;
   let nextParagraphIdx: number = paragraphIdx;
 
-  if (phase === 'intro') {
-    nextPhase = 'body';
-    nextParagraphIdx = 0;
-  } else if (phase === 'body') {
-    if (isBodyAllCommit) {
-      nextPhase = 'conclusion';
-      nextParagraphIdx = 0;
-    } else {
-      const totalBody = body.bodyParagraphCount ?? 3;
-      if (paragraphIdx < totalBody - 1) {
-        nextPhase = 'body';
-        nextParagraphIdx = paragraphIdx + 1;
+  // focused 모드: focus_part 완료 시 즉시 done (다른 phase는 skipped라 건너뜀)
+  if (session.mode === 'focused' && session.focus_part) {
+    if (phase === 'body') {
+      if (isBodyAllCommit) {
+        nextPhase = 'done';
+        nextParagraphIdx = 0;
       } else {
+        const totalBody = body.bodyParagraphCount ?? 3;
+        if (paragraphIdx < totalBody - 1) {
+          nextPhase = 'body';
+          nextParagraphIdx = paragraphIdx + 1;
+        } else {
+          nextPhase = 'done';
+          nextParagraphIdx = 0;
+        }
+      }
+    } else {
+      // intro / conclusion focused — 단일 슬롯 commit 후 즉시 done
+      nextPhase = 'done';
+      nextParagraphIdx = 0;
+    }
+  } else {
+    // full 모드 — 기존 흐름
+    if (phase === 'intro') {
+      nextPhase = 'body';
+      nextParagraphIdx = 0;
+    } else if (phase === 'body') {
+      if (isBodyAllCommit) {
         nextPhase = 'conclusion';
         nextParagraphIdx = 0;
+      } else {
+        const totalBody = body.bodyParagraphCount ?? 3;
+        if (paragraphIdx < totalBody - 1) {
+          nextPhase = 'body';
+          nextParagraphIdx = paragraphIdx + 1;
+        } else {
+          nextPhase = 'conclusion';
+          nextParagraphIdx = 0;
+        }
       }
+    } else if (phase === 'conclusion') {
+      nextPhase = 'title';
+      nextParagraphIdx = 0;
+    } else if (phase === 'title') {
+      nextPhase = 'done';
+      nextParagraphIdx = 0;
     }
-  } else if (phase === 'conclusion') {
-    nextPhase = 'title';
-    nextParagraphIdx = 0;
-  } else if (phase === 'title') {
-    nextPhase = 'done';
-    nextParagraphIdx = 0;
   }
 
   // work_session.current_phase 갱신
