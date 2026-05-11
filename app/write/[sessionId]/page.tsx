@@ -26,6 +26,7 @@ import DictionaryFloater from '@/components/DictionaryFloater';
 import SlotTimer from '@/components/SlotTimer';
 import SlotEntryConfirm from '@/components/SlotEntryConfirm';
 import ChallengerOverlay from '@/components/ChallengerOverlay';
+import ClosureLoading from '@/components/ClosureLoading';
 
 const API_KEY_STORAGE = 'annoying-classmate:api-key';
 const TUTORIAL_SHOWN_KEY = 'annoying-classmate:tutorial-shown';
@@ -100,6 +101,9 @@ export default function WritePage({
   } | null>(null);
   // 회원 ID → 표시명 (팀 roster)
   const [memberNameMap, setMemberNameMap] = useState<Record<string, string>>({});
+
+  // 최종 평가(closure) 로딩 풀스크린 표시 — final commit 직후~result 이동까지
+  const [isClosureLoading, setIsClosureLoading] = useState(false);
 
   // 서론·결론·제목 단일 draft / 본론 다문단
   const [introText, setIntroText] = useState('');
@@ -492,6 +496,17 @@ export default function WritePage({
       return;
     }
     setPendingAction('commit');
+
+    // 마지막 단계인지 예측해서 closure 로딩 화면을 즉시 띄움.
+    // - 집중모드: 어느 phase든 commit이 곧 final
+    // - 전체모드: phase === 'title'일 때만 final
+    const sessMode = (state?.session as { mode?: string } | undefined)?.mode;
+    const isFinalCommit =
+      sessMode === 'focused' || phase === 'title';
+    if (isFinalCommit) {
+      setIsClosureLoading(true);
+    }
+
     try {
       // commit 직전 flush — body면 현재 문단 idx, 그 외는 0.
       await flushAutosave('student_revise', phase, phase === 'body' ? currentBodyIdx : 0);
@@ -509,7 +524,8 @@ export default function WritePage({
       if (!res.ok) throw new Error(data.error ?? '확정 실패');
 
       if (data.nextPhase === 'done') {
-        showToast('다 썼다! 친구가 마지막 평가 하는 중...', { emoji: '🎉' });
+        // 예측 못한 경우 (예: 전체모드 conclusion에서 바로 done) 도 여기서 로딩 보장
+        setIsClosureLoading(true);
         const closureRes = await fetch(`/api/sessions/${sessionId}/closure`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -520,6 +536,7 @@ export default function WritePage({
           throw new Error(errData.error ?? errData.detail ?? 'closure 생성 실패');
         }
         router.push(`/result/${sessionId}`);
+        // 페이지 이동 시 컴포넌트 unmount되며 자연스럽게 사라짐
       } else {
         const label =
           phase === 'body'
@@ -529,9 +546,12 @@ export default function WritePage({
         setHasFeedbackForCurrent(false);
         lastSavedRef.current = null;
         await fetchState();
+        // 예측이 빗나간 경우 (final 추측했는데 아니었음) 로딩 해제
+        setIsClosureLoading(false);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      setIsClosureLoading(false);
     } finally {
       setPendingAction(null);
     }
@@ -1093,6 +1113,17 @@ export default function WritePage({
           </div>
         </aside>
       </div>
+
+      {/* Closure 로딩 — '✨ 다 썼어! 친구한테 보여주기' 누르고 result 가기 전까지 풀스크린 */}
+      {isClosureLoading && (
+        <ClosureLoading
+          headline={
+            (state.session as { team_kind?: string }).team_kind === 'team'
+              ? '친구가 팀 글 평가 중!'
+              : '친구가 평가 중!'
+          }
+        />
+      )}
 
       {/* SlotEntryConfirm — '도전자 입장' 버튼 클릭 시에만 열림 */}
       <SlotEntryConfirm
