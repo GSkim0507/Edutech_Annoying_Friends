@@ -186,6 +186,21 @@ export async function listSlots(workSessionId: string): Promise<SlotRow[]> {
   return r.rows as unknown as SlotRow[];
 }
 
+/**
+ * (work_session, phase, paragraph_idx) 슬롯을 찾아 반환. 없으면 owner로 생성.
+ * Plan B의 핵심 ergonomic helper — v2 API contract 보존용.
+ */
+export async function findOrCreateSlot(
+  workSessionId: string,
+  phase: V3SlotPhase,
+  paragraphIdx: number,
+  ownerMemberId: string | null
+): Promise<SlotRow> {
+  const existing = await findSlot(workSessionId, phase, paragraphIdx);
+  if (existing) return existing;
+  return createSlot(workSessionId, phase, paragraphIdx, ownerMemberId);
+}
+
 export async function startSlotTimer(slotId: number): Promise<void> {
   await db.execute({
     sql: `UPDATE slot SET status = 'active', timer_started_at = ? WHERE id = ?`,
