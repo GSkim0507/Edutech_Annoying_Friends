@@ -63,6 +63,18 @@ export default function AdminDashboard() {
           </div>
           <div className="flex gap-2 flex-wrap">
             <Link
+              href="/admin/members"
+              className="text-xs px-3 py-1.5 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold"
+            >
+              👥 회원 관리
+            </Link>
+            <Link
+              href="/admin/import"
+              className="text-xs px-3 py-1.5 rounded border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold"
+            >
+              📥 JSON 임포트
+            </Link>
+            <Link
               href="/"
               className="text-xs px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
             >
