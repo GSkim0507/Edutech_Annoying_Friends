@@ -62,6 +62,64 @@ describe('v3 schema — key columns present', () => {
     );
   });
 
+  test('C5 trigger — UPDATE owner of committed slot is rejected', async () => {
+    const db = await createTestDb();
+    await db.execute(`
+      INSERT INTO members(member_id, real_name, grade, status, created_at)
+      VALUES ('20260001', '박재현', 6, 'active', '2026-05-11T00:00:00Z')
+    `);
+    await db.execute(`
+      INSERT INTO members(member_id, real_name, grade, status, created_at)
+      VALUES ('20260002', '김민지', 6, 'active', '2026-05-11T00:00:00Z')
+    `);
+    await db.execute(`
+      INSERT INTO work_session(id, mode, team_kind, topic, status, started_at, last_updated)
+      VALUES ('s1', 'full', 'solo', '주제', 'in_progress', '2026-05-11T00:00:00Z', '2026-05-11T00:00:00Z')
+    `);
+    const r = await db.execute(`
+      INSERT INTO slot(work_session_id, phase, paragraph_idx, owner_member_id, status)
+      VALUES ('s1', 'intro', 0, '20260001', 'committed') RETURNING id
+    `);
+    const slotId = Number(r.rows[0].id);
+    await assert.rejects(
+      db.execute({
+        sql: `UPDATE slot SET owner_member_id = ? WHERE id = ?`,
+        args: ['20260002', slotId],
+      }),
+      /C5/
+    );
+  });
+
+  test('C5 trigger — UPDATE owner of pending slot is allowed', async () => {
+    const db = await createTestDb();
+    await db.execute(`
+      INSERT INTO members(member_id, real_name, grade, status, created_at)
+      VALUES ('20260001', '박재현', 6, 'active', '2026-05-11T00:00:00Z')
+    `);
+    await db.execute(`
+      INSERT INTO members(member_id, real_name, grade, status, created_at)
+      VALUES ('20260002', '김민지', 6, 'active', '2026-05-11T00:00:00Z')
+    `);
+    await db.execute(`
+      INSERT INTO work_session(id, mode, team_kind, topic, status, started_at, last_updated)
+      VALUES ('s1', 'full', 'solo', '주제', 'in_progress', '2026-05-11T00:00:00Z', '2026-05-11T00:00:00Z')
+    `);
+    const r = await db.execute(`
+      INSERT INTO slot(work_session_id, phase, paragraph_idx, owner_member_id, status)
+      VALUES ('s1', 'intro', 0, '20260001', 'pending') RETURNING id
+    `);
+    const slotId = Number(r.rows[0].id);
+    await db.execute({
+      sql: `UPDATE slot SET owner_member_id = ? WHERE id = ?`,
+      args: ['20260002', slotId],
+    });
+    const after = await db.execute({
+      sql: `SELECT owner_member_id FROM slot WHERE id = ?`,
+      args: [slotId],
+    });
+    assert.equal(after.rows[0].owner_member_id, '20260002');
+  });
+
   test('closure enforces scope/member_id consistency', async () => {
     const db = await createTestDb();
     await db.execute({
