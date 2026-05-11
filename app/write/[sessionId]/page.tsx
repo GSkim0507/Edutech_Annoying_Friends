@@ -120,14 +120,6 @@ export default function WritePage({
   const lastSavedRef = useRef<{ phase: Phase; paragraphIdx: number; content: string } | null>(
     null
   );
-  const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
-  // 자동저장 timer가 어떤 (phase, paragraphIdx)에 대한 저장인지 명시 보관 — 클로저 캡처 X
-  const pendingSaveRef = useRef<{
-    phase: Exclude<Phase, 'done'>;
-    paragraphIdx: number;
-    content: string;
-    source: 'student_write' | 'student_revise';
-  } | null>(null);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -239,80 +231,26 @@ export default function WritePage({
     return bodyParagraphs[currentBodyIdx]?.content ?? '';
   }
 
-  // ─── 자동 저장 ───
-  // 인자로 (phase, paragraphIdx, content)를 명시 받아 클로저 캡처 X — race condition 방지.
-  function scheduleAutosave(
-    text: string,
-    targetPhase?: Exclude<Phase, 'done'>,
-    targetParagraphIdx?: number
-  ) {
-    const tphase = targetPhase ?? phase;
-    const tidx = typeof targetParagraphIdx === 'number' ? targetParagraphIdx : currentParagraphIdx;
-    const source = hasFeedbackForCurrent ? 'student_revise' : 'student_write';
+  // v3: scheduleAutosave 폐기 (이벤트 기반 저장만 — 도움/설득하기/다음 버튼)
 
-    pendingSaveRef.current = { phase: tphase, paragraphIdx: tidx, content: text, source };
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(async () => {
-      // pendingSaveRef는 가장 최신 입력을 가리키지만, 우리는 timer 시점의 (phase, idx, content)
-      // 페어를 사용한다 (= setTimeout 클로저로 캡처된 tphase/tidx/text — React state 아님).
-      const last = lastSavedRef.current;
-      if (
-        last &&
-        last.phase === tphase &&
-        last.paragraphIdx === tidx &&
-        last.content === text
-      ) {
-        return;
-      }
-      try {
-        const res = await fetch(`/api/sessions/${sessionId}/draft`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            phase: tphase,
-            paragraphIdx: tidx,
-            content: text,
-            source,
-          }),
-        });
-        const data = await res.json();
-        if (res.ok && !data.deduped) {
-          showToast('저장됐어!', { emoji: '💾' });
-        }
-        lastSavedRef.current = { phase: tphase, paragraphIdx: tidx, content: text };
-      } catch (err) {
-        console.warn('autosave failed', err);
-      }
-    }, 1100);
-  }
-
-  // 동기 액션 직전 호출 — 가장 최신 pending save가 있으면 그 페어로 즉시 저장.
+  // 액션 직전 호출 — 현재 React state의 텍스트를 즉시 저장.
+  // v3: setTimeout 디바운싱 없음. pending ref 없음. 호출 즉시 POST.
   async function flushAutosave(
     forceSource?: 'student_write' | 'student_revise',
     targetPhase?: Exclude<Phase, 'done'>,
     targetParagraphIdx?: number
   ) {
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-    const pending = pendingSaveRef.current;
-    // 명시 인자가 있으면 그 페어 우선, 아니면 pending (가장 최근 keystroke), 아니면 fallback.
-    const tphase = targetPhase ?? pending?.phase ?? phase;
+    const tphase = targetPhase ?? phase;
     const tidx =
-      typeof targetParagraphIdx === 'number'
-        ? targetParagraphIdx
-        : (pending?.paragraphIdx ?? currentParagraphIdx);
+      typeof targetParagraphIdx === 'number' ? targetParagraphIdx : currentParagraphIdx;
     const text =
-      pending && pending.phase === tphase && pending.paragraphIdx === tidx
-        ? pending.content
-        : (() => {
-            // pending이 다른 컨텍스트면 현재 state에서 읽는다.
-            if (tphase === 'intro') return introText;
-            if (tphase === 'conclusion') return conclusionText;
-            if (tphase === 'title') return titleText;
-            return bodyParagraphs[tidx]?.content ?? '';
-          })();
+      tphase === 'intro'
+        ? introText
+        : tphase === 'conclusion'
+          ? conclusionText
+          : tphase === 'title'
+            ? titleText
+            : bodyParagraphs[tidx]?.content ?? '';
 
     const last = lastSavedRef.current;
     if (
@@ -321,11 +259,10 @@ export default function WritePage({
       last.paragraphIdx === tidx &&
       last.content === text
     ) {
-      pendingSaveRef.current = null;
       return;
     }
     const source =
-      forceSource ?? pending?.source ?? (hasFeedbackForCurrent ? 'student_revise' : 'student_write');
+      forceSource ?? (hasFeedbackForCurrent ? 'student_revise' : 'student_write');
     await fetch(`/api/sessions/${sessionId}/draft`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -337,32 +274,23 @@ export default function WritePage({
       }),
     });
     lastSavedRef.current = { phase: tphase, paragraphIdx: tidx, content: text };
-    pendingSaveRef.current = null;
   }
 
-  // ─── 텍스트 변경 핸들러 ───
+  // ─── 텍스트 변경 핸들러 (v3: auto-save 폐기 — 이벤트 기반 저장만) ───
+  // 저장은 도움 / 친구 설득하기 / 다음으로 클릭 시점에만 (flushAutosave 호출)
   function handleIntroChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
-    const v = e.target.value;
-    setIntroText(v);
-    scheduleAutosave(v, 'intro', 0);
+    setIntroText(e.target.value);
   }
   function handleConclusionChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
-    const v = e.target.value;
-    setConclusionText(v);
-    scheduleAutosave(v, 'conclusion', 0);
+    setConclusionText(e.target.value);
   }
   function handleTitleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const v = e.target.value;
-    setTitleText(v);
-    scheduleAutosave(v, 'title', 0);
+    setTitleText(e.target.value);
   }
   function handleBodyChange(idx: number, content: string) {
     setBodyParagraphs((prev) => prev.map((p) => (p.idx === idx ? { ...p, content } : p)));
-    // 입력한 paragraph로 currentBodyIdx 동적 변경 (다른 액션에서 사용)
     setCurrentBodyIdx(idx);
-    // race condition 방지: 다른 문단 저장 메타 무효화 후, 명시적으로 (body, idx) 저장 예약
     lastSavedRef.current = null;
-    scheduleAutosave(content, 'body', idx);
   }
   // body paragraph별 도움/설득하기 핸들러
   function handleParagraphHelp(idx: number) {
