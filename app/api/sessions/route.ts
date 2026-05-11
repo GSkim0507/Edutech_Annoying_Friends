@@ -90,8 +90,8 @@ export async function POST(request: Request) {
     ],
   });
 
-  // 3) 슬롯 scaffolding
-  await scaffoldSlotsForSession(id, mode, focusPart, primaryMemberId);
+  // 3) 슬롯 scaffolding (team 모드면 모든 슬롯 lazy — 도전자 입장 시 생성)
+  await scaffoldSlotsForSession(id, mode, focusPart, primaryMemberId, teamKind);
 
   return NextResponse.json({
     id,

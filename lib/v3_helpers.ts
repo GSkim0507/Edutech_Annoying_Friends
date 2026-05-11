@@ -4,7 +4,7 @@
 
 import { db } from './db';
 import { createMember, createSlot } from './queries_v3';
-import type { V3Mode, V3FocusPart } from './types_v3';
+import type { V3Mode, V3FocusPart, V3TeamKind } from './types_v3';
 
 /**
  * personaName 입력으로 active(또는 pending) 회원을 찾는다.
@@ -59,21 +59,43 @@ export async function getSessionOwner(workSessionId: string): Promise<string | n
 
 /**
  * 새 세션에 슬롯 scaffolding을 만든다.
- * - full mode: intro/0만 pending으로 만들고 나머지는 lazy (기존 동작)
- * - focused mode: focus_part 슬롯만 pending, 다른 phase는 'skipped' 슬롯
+ *
+ * Solo 모드:
+ *   - full: intro/0만 pending(owner=학생), 나머지 lazy
+ *   - focused: focus_part 슬롯만 pending(owner=학생), 비-focus phase = skipped
+ *
+ * Team 모드:
+ *   - 모든 슬롯은 '도전자 입장' 흐름에서만 생성됨 (POST slot-owner)
+ *   - 단, focused에서 비-focus phase는 미리 skipped로 막아둠
+ *   - 팀에는 '팀장' 개념 없음 — 어떤 슬롯도 owner를 미리 할당받지 않음
  */
 export async function scaffoldSlotsForSession(
   workSessionId: string,
   mode: V3Mode,
   focusPart: V3FocusPart | null,
-  ownerMemberId: string
+  ownerMemberId: string,
+  teamKind: V3TeamKind = 'solo'
 ): Promise<void> {
+  if (teamKind === 'team') {
+    // 팀모드 — focused면 비-focus phase는 skipped, focus_part 슬롯은 도전자 입장 시 생성
+    if (mode === 'focused' && focusPart) {
+      const allPhases: V3FocusPart[] = ['intro', 'body', 'conclusion'];
+      for (const p of allPhases) {
+        if (p === focusPart) continue;
+        await createSlot(workSessionId, p, 0, null);
+      }
+      await createSlot(workSessionId, 'title', 0, null);
+    }
+    // full + team: 아무 슬롯도 미리 만들지 않음 (모두 도전자 입장 대기)
+    return;
+  }
+
+  // ─── solo 모드 ───
   if (mode === 'full') {
     await createSlot(workSessionId, 'intro', 0, ownerMemberId);
     return;
   }
 
-  // focused — 비-focus phase는 모두 skipped (owner_member_id=NULL)
   if (!focusPart) {
     throw new Error('scaffoldSlotsForSession: focused mode requires focusPart');
   }
@@ -82,9 +104,6 @@ export async function scaffoldSlotsForSession(
     if (p === focusPart) continue;
     await createSlot(workSessionId, p, 0, null);
   }
-  // title도 skipped (focused 모드에서는 제목 단계 생략)
   await createSlot(workSessionId, 'title', 0, null);
-
-  // focus_part 슬롯 — pending으로 첫 문단(0)만
   await createSlot(workSessionId, focusPart, 0, ownerMemberId);
 }

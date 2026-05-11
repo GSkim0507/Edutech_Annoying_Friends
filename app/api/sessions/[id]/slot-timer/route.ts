@@ -1,12 +1,9 @@
 import { NextResponse } from 'next/server';
 import {
   getWorkSession,
-  findOrCreateSlot,
   findSlot,
   startSlotTimer,
 } from '@/lib/queries_v3';
-import { getSessionOwner } from '@/lib/v3_helpers';
-import { db } from '@/lib/db';
 import type { V3SlotPhase } from '@/lib/types_v3';
 
 interface StartTimerInput {
@@ -42,10 +39,25 @@ export async function POST(
     return NextResponse.json({ skipped: true, reason: 'title has no timer' });
   }
 
-  const owner = await getSessionOwner(id);
-  const slot = await findOrCreateSlot(id, phase, paragraphIdx, owner);
+  // 슬롯을 자동 생성하지 않음 — 팀모드에서 leader가 자동 owner가 되는 버그 방지.
+  // 슬롯은 '도전자 입장' (POST slot-owner) 시점 또는 POST draft 시점에 생성됨.
+  const slot = await findSlot(id, phase, paragraphIdx);
+  if (!slot) {
+    return NextResponse.json({
+      skipped: true,
+      reason: 'slot not yet created (도전자 입장 필요)',
+    });
+  }
 
-  // 이미 timer_started_at이 설정되어 있으면 그대로 (복원)
+  // owner가 없으면 타이머 시작 안 함 (challenger 대기)
+  if (!slot.owner_member_id) {
+    return NextResponse.json({
+      skipped: true,
+      reason: 'no owner (도전자 입장 대기)',
+      slotId: slot.id,
+    });
+  }
+
   if (slot.timer_started_at) {
     return NextResponse.json({
       slotId: slot.id,
@@ -54,7 +66,6 @@ export async function POST(
     });
   }
 
-  // committed/submitted 슬롯은 타이머 시작 안 함 (재진입 시)
   if (slot.status === 'committed' || slot.status === 'submitted') {
     return NextResponse.json({
       slotId: slot.id,

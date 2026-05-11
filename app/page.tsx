@@ -312,13 +312,13 @@ export default function LobbyPage() {
             </div>
           </FormSection>
 
-          {/* 섹션 4 — 누가 쓸 거야 */}
+          {/* 섹션 4 — 누가 쓸 거야 (팀모드: 친구들 평등 등록, 팀장 개념 없음) */}
           <FormSection
             label={teamKind === 'team' ? '누가누가 함께 쓸 거야?' : '너 누구야?'}
             active={status.teamDone}
           >
             <PersonRow
-              label={teamKind === 'team' ? '팀장 (너)' : '나'}
+              label={teamKind === 'team' ? '친구 1' : '나'}
               slot={leader}
               onChange={setLeader}
               activeMembers={activeMembers}
@@ -336,7 +336,7 @@ export default function LobbyPage() {
                 {members.map((m, idx) => (
                   <PersonRow
                     key={idx}
-                    label={`팀원 ${idx + 1}`}
+                    label={`친구 ${idx + 2}`}
                     slot={m}
                     onChange={(next) =>
                       setMembers((prev) =>
@@ -367,8 +367,11 @@ export default function LobbyPage() {
                   }
                   className="text-base text-amber-600 font-bold hover:text-amber-700"
                 >
-                  + 팀원 더 추가
+                  + 친구 더 추가
                 </button>
+                <p className="text-xs text-stone-500">
+                  💡 한 명이 먼저 글쓰기를 시작해도 돼. 문단별로 친구가 직접 도전!
+                </p>
               </div>
             )}
           </FormSection>

@@ -25,6 +25,7 @@ import PrecedingContext from '@/components/PrecedingContext';
 import DictionaryFloater from '@/components/DictionaryFloater';
 import SlotTimer from '@/components/SlotTimer';
 import SlotEntryConfirm from '@/components/SlotEntryConfirm';
+import ChallengerOverlay from '@/components/ChallengerOverlay';
 
 const API_KEY_STORAGE = 'annoying-classmate:api-key';
 const TUTORIAL_SHOWN_KEY = 'annoying-classmate:tutorial-shown';
@@ -782,18 +783,37 @@ export default function WritePage({
 
           {/* 텍스트 입력 영역 */}
           <div className="flex-1 px-1 sm:px-3 py-3 overflow-y-auto">
-            {phase === 'intro' && (
-              <textarea
-                value={introText}
-                onChange={handleIntroChange}
-                placeholder="서론을 자유롭게 써 봐. 다 쓰면 우측의 '친구한테 보여주기'를 눌러봐!"
-                spellCheck={false}
-                autoCorrect="off"
-                autoCapitalize="off"
-                disabled={pendingAction !== null}
-                className="draft-input w-full min-h-[400px] resize-none px-5 py-4 text-stone-800 focus:outline-none placeholder:text-stone-300 rounded-2xl border-2 border-amber-200 bg-amber-50/30"
-              />
-            )}
+            {phase === 'intro' && (() => {
+              const teamMode =
+                (state.session as { team_kind?: string }).team_kind === 'team';
+              const introSlot = state.slots?.find(
+                (s) => s.phase === 'intro' && s.paragraph_idx === 0
+              );
+              const introNeedsChallenger =
+                teamMode && (!introSlot || !introSlot.owner_member_id);
+              if (introNeedsChallenger) {
+                return (
+                  <ChallengerOverlay
+                    phaseLabel="서론"
+                    onChallenge={() =>
+                      setChallengeSlot({ phase: 'intro', paragraphIdx: 0 })
+                    }
+                  />
+                );
+              }
+              return (
+                <textarea
+                  value={introText}
+                  onChange={handleIntroChange}
+                  placeholder="서론을 자유롭게 써 봐. 다 쓰면 우측의 '친구한테 보여주기'를 눌러봐!"
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  disabled={pendingAction !== null}
+                  className="draft-input w-full min-h-[400px] resize-none px-5 py-4 text-stone-800 focus:outline-none placeholder:text-stone-300 rounded-2xl border-2 border-amber-200 bg-amber-50/30"
+                />
+              );
+            })()}
             {phase === 'body' && (() => {
               const teamMode =
                 (state.session as { team_kind?: string }).team_kind === 'team';
@@ -831,43 +851,81 @@ export default function WritePage({
                 />
               );
             })()}
-            {phase === 'conclusion' && (
-              <textarea
-                value={conclusionText}
-                onChange={handleConclusionChange}
-                placeholder="결론을 자유롭게 써 봐. 본론의 근거를 짧게 정리하고 핵심 명제를 강조해!"
-                spellCheck={false}
-                autoCorrect="off"
-                autoCapitalize="off"
-                disabled={pendingAction !== null}
-                className="draft-input w-full min-h-[300px] resize-none px-5 py-4 text-stone-800 focus:outline-none placeholder:text-stone-300 rounded-2xl border-2 border-amber-200 bg-amber-50/30"
-              />
-            )}
-            {phase === 'title' && (
-              <div className="px-3 py-6">
-                <label className="block">
-                  <span className="font-display text-2xl text-amber-700 mb-2 inline-block">
-                    📚 글의 제목
-                  </span>
-                  <input
-                    type="text"
-                    value={titleText}
-                    onChange={handleTitleChange}
-                    placeholder="예: 책은 매일 우리를 키우는 작은 친구"
-                    maxLength={50}
-                    spellCheck={false}
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    disabled={pendingAction !== null}
-                    className="mt-2 w-full text-xl font-display rounded-2xl border-2 border-amber-300 px-5 py-4 focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-100 bg-amber-50/30 placeholder:text-stone-300"
+            {phase === 'conclusion' && (() => {
+              const teamMode =
+                (state.session as { team_kind?: string }).team_kind === 'team';
+              const conclSlot = state.slots?.find(
+                (s) => s.phase === 'conclusion' && s.paragraph_idx === 0
+              );
+              const conclNeedsChallenger =
+                teamMode && (!conclSlot || !conclSlot.owner_member_id);
+              if (conclNeedsChallenger) {
+                return (
+                  <ChallengerOverlay
+                    phaseLabel="결론"
+                    onChallenge={() =>
+                      setChallengeSlot({ phase: 'conclusion', paragraphIdx: 0 })
+                    }
                   />
-                </label>
-                <p className="text-xs text-stone-500 mt-3 leading-relaxed">
-                  💡 좋은 제목은: ① 글 전체 주장이 보이거나 호기심이 생긴다, ② 너무
-                  길지 않다(10–25자), ③ 단순 주제 나열이 아니다.
-                </p>
-              </div>
-            )}
+                );
+              }
+              return (
+                <textarea
+                  value={conclusionText}
+                  onChange={handleConclusionChange}
+                  placeholder="결론을 자유롭게 써 봐. 본론의 근거를 짧게 정리하고 핵심 명제를 강조해!"
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  disabled={pendingAction !== null}
+                  className="draft-input w-full min-h-[300px] resize-none px-5 py-4 text-stone-800 focus:outline-none placeholder:text-stone-300 rounded-2xl border-2 border-amber-200 bg-amber-50/30"
+                />
+              );
+            })()}
+            {phase === 'title' && (() => {
+              const teamMode =
+                (state.session as { team_kind?: string }).team_kind === 'team';
+              const titleSlot = state.slots?.find(
+                (s) => s.phase === 'title' && s.paragraph_idx === 0
+              );
+              const titleNeedsChallenger =
+                teamMode && (!titleSlot || !titleSlot.owner_member_id);
+              if (titleNeedsChallenger) {
+                return (
+                  <ChallengerOverlay
+                    phaseLabel="제목"
+                    onChallenge={() =>
+                      setChallengeSlot({ phase: 'title', paragraphIdx: 0 })
+                    }
+                  />
+                );
+              }
+              return (
+                <div className="px-3 py-6">
+                  <label className="block">
+                    <span className="font-display text-2xl text-amber-700 mb-2 inline-block">
+                      📚 글의 제목
+                    </span>
+                    <input
+                      type="text"
+                      value={titleText}
+                      onChange={handleTitleChange}
+                      placeholder="예: 책은 매일 우리를 키우는 작은 친구"
+                      maxLength={50}
+                      spellCheck={false}
+                      autoCorrect="off"
+                      autoCapitalize="off"
+                      disabled={pendingAction !== null}
+                      className="mt-2 w-full text-xl font-display rounded-2xl border-2 border-amber-300 px-5 py-4 focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-100 bg-amber-50/30 placeholder:text-stone-300"
+                    />
+                  </label>
+                  <p className="text-xs text-stone-500 mt-3 leading-relaxed">
+                    💡 좋은 제목은: ① 글 전체 주장이 보이거나 호기심이 생긴다, ② 너무
+                    길지 않다(10–25자), ③ 단순 주제 나열이 아니다.
+                  </p>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="px-6 py-4 border-t-2 border-amber-50 flex flex-wrap gap-2 justify-end">

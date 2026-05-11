@@ -125,11 +125,6 @@ export default function BodyParagraphList({
                 >
                   📝 {p.idx + 1}문단
                 </span>
-                {teamMode && ownerName && (
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">
-                    🎯 {ownerName}
-                  </span>
-                )}
                 {isCommitted && (
                   <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-800 font-bold">
                     ✓ 확정됨
