@@ -270,13 +270,16 @@ slot.status: committed   ← 이후 owner_member_id immutable (C5)
         → slot.status='active', timer_started_at=NOW()
       같으면 자동 패스
 
-[6] 작성 중
-    학생 키 입력 → draft 행 추가 (수정 버전 모두 보존)
-    "도와줘" 클릭 → turn(triggered_by='help', help_domain) + assistant turn
-    "제출" → turn(triggered_by='submit') + assistant turn (signals_json 포함)
+[6] 작성 중 — 이벤트 기반 저장 (auto-save 폐기)
+    "같이 고민해줘" 클릭 → draft 저장 + turn(triggered_by='help', help_domain) + assistant turn
+    "친구 설득하기" 클릭 → draft 저장 + turn(triggered_by='submit') + assistant turn (signals_json 포함)
+    "다음으로" 클릭 → draft 저장 (다음 슬롯 진입 직전 현 슬롯 마지막 상태 보존)
+    그 외 키 입력만으로는 저장하지 않음
 
 [7] 슬롯 commit → 다음 슬롯 또는 closure
 ```
+
+**저장 정책**: v3부터 debounced auto-save 폐기. 위 3개 이벤트(help / submit / next)에서만 `draft` 행 추가. 결과적으로 draft 행이 "학생의 의도적 상태 변경"을 의미하며, 키 입력 단위 noise가 제거됨.
 
 **"다시 쓰기" 흐름 (C5)**:
 - committed 슬롯에서 "다시 쓰기" 버튼
