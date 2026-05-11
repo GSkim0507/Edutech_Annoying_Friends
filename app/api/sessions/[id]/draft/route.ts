@@ -1,32 +1,43 @@
 import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
-import { db, now } from '@/lib/db';
-import { getSession, findDuplicateDraft, touchSession } from '@/lib/queries';
-import type { Phase, DraftSource, DraftRequestInput } from '@/lib/types';
+import {
+  getWorkSession,
+  findOrCreateSlot,
+  getLatestDraft,
+  insertDraft,
+  touchWorkSession,
+} from '@/lib/queries_v3';
+import { getSessionOwner } from '@/lib/v3_helpers';
+import type { V3SlotPhase, V3DraftSource } from '@/lib/types_v3';
 
-const VALID_PHASES: Phase[] = ['intro', 'body', 'conclusion', 'title'];
-const VALID_SOURCES: DraftSource[] = [
+const VALID_PHASES: V3SlotPhase[] = ['intro', 'body', 'conclusion', 'title'];
+const VALID_SOURCES: V3DraftSource[] = [
   'student_write',
   'student_revise',
   'committed',
   'regress_uncommit',
 ];
 
+interface DraftRequestInput {
+  phase: V3SlotPhase;
+  paragraphIdx: number;
+  content: string;
+  source: V3DraftSource;
+  precedingTurnId?: number | null;
+}
+
 function hashContent(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
 
-// POST /api/sessions/[id]/draft — draft 스냅샷 저장
-// v2: paragraph_idx + content_hash 기반 중복 INSERT skip
+// POST /api/sessions/[id]/draft — v3 (slot lazy create + dedup by hash)
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await getSession(id);
-  if (!session) {
-    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-  }
+  const session = await getWorkSession(id);
+  if (!session) return NextResponse.json({ error: 'Session not found' }, { status: 404 });
 
   let body: DraftRequestInput;
   try {
@@ -44,32 +55,27 @@ export async function POST(
     return NextResponse.json({ error: 'Invalid paragraphIdx (0~4)' }, { status: 400 });
   }
 
+  // slot 해상도 (없으면 owner 매칭으로 lazy 생성)
+  const ownerMemberId = await getSessionOwner(id);
+  const slot = await findOrCreateSlot(id, body.phase, paragraphIdx, ownerMemberId);
+
   const content = body.content ?? '';
   const contentHash = hashContent(content);
 
-  // 중복 체크 — 직전 (session, phase, paragraphIdx) row와 hash 동일하면 skip
-  const dup = await findDuplicateDraft(id, body.phase, paragraphIdx, contentHash);
-  if (dup) {
-    await touchSession(id);
-    return NextResponse.json({ draftId: dup.id, deduped: true });
+  // 중복 체크 — 같은 슬롯의 직전 draft hash와 동일하면 skip
+  const latest = await getLatestDraft(slot.id);
+  if (latest && latest.content_hash === contentHash) {
+    await touchWorkSession(id);
+    return NextResponse.json({ draftId: latest.id, deduped: true });
   }
 
-  const result = await db.execute({
-    sql: `INSERT INTO draft_revisions
-            (session_id, phase, paragraph_idx, content, content_hash, source, preceding_turn_id, timestamp)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    args: [
-      id,
-      body.phase,
-      paragraphIdx,
-      content,
-      contentHash,
-      body.source,
-      body.precedingTurnId ?? null,
-      now(),
-    ],
-  });
-
-  await touchSession(id);
-  return NextResponse.json({ draftId: Number(result.lastInsertRowid), deduped: false });
+  const draft = await insertDraft(
+    slot.id,
+    content,
+    contentHash,
+    body.source,
+    body.precedingTurnId ?? null
+  );
+  await touchWorkSession(id);
+  return NextResponse.json({ draftId: draft.id, deduped: false });
 }
