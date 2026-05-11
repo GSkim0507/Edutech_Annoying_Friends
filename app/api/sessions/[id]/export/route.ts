@@ -60,9 +60,28 @@ export async function GET(
     slots.map((s) => [s.id, { phase: s.phase, paragraph_idx: s.paragraph_idx }])
   );
 
-  // member_id → persona_name (closure scope=team_per_member 가공용)
+  // member_id → persona_name (slot owner / closure scope=team_per_member 가공용)
+  // 모든 slot의 distinct owner 회원을 한 번에 조회
+  const distinctOwnerIds = Array.from(
+    new Set(slots.map((s) => s.owner_member_id).filter((v): v is string => !!v))
+  );
   const memberPersonaCache = new Map<string, string>();
-  if (ownerMemberId && ownerPersona) memberPersonaCache.set(ownerMemberId, ownerPersona);
+  if (distinctOwnerIds.length > 0) {
+    const placeholders = distinctOwnerIds.map(() => '?').join(',');
+    const r = await db.execute({
+      sql: `SELECT member_id, real_name, nickname FROM members WHERE member_id IN (${placeholders})`,
+      args: distinctOwnerIds,
+    });
+    for (const row of r.rows) {
+      const id = String(row.member_id);
+      const name = row.nickname ? String(row.nickname) : String(row.real_name);
+      memberPersonaCache.set(id, name);
+    }
+  }
+  // team_members: 실제 작성에 참여한 모든 학생 (slot owner들)
+  const teamMembers = distinctOwnerIds
+    .map((mid) => memberPersonaCache.get(mid))
+    .filter((n): n is string => !!n);
 
   const payload = {
     schema_version: '3.0',
@@ -72,7 +91,7 @@ export async function GET(
       mode: session.mode,
       focus_part: session.focus_part,
       team_kind: session.team_kind,
-      team_members: ownerPersona ? [ownerPersona] : [],
+      team_members: teamMembers,
       topic: session.topic,
       title: session.title,
       grade: ownerGrade,

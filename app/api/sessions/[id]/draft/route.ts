@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   getWorkSession,
   findOrCreateSlot,
+  findSlot,
   getLatestDraft,
   insertDraft,
   touchWorkSession,
@@ -55,7 +56,18 @@ export async function POST(
     return NextResponse.json({ error: 'Invalid paragraphIdx (0~4)' }, { status: 400 });
   }
 
-  // slot 해상도 (없으면 owner 매칭으로 lazy 생성)
+  // 팀모드: owner 없는 슬롯에 저장 금지 — 도전자 입장 강제
+  if ((session as { team_kind?: string }).team_kind === 'team') {
+    const existing = await findSlot(id, body.phase, paragraphIdx);
+    if (!existing || !existing.owner_member_id) {
+      return NextResponse.json(
+        { error: '아직 도전자 입장 안 했어. 먼저 누가 쓸지 골라줘!' },
+        { status: 409 }
+      );
+    }
+  }
+
+  // slot 해상도 (solo는 lazy 생성으로 owner 매칭, team은 위에서 이미 owner 보장)
   const ownerMemberId = await getSessionOwner(id);
   const slot = await findOrCreateSlot(id, body.phase, paragraphIdx, ownerMemberId);
 

@@ -14,12 +14,22 @@ import type {
 } from '@/lib/types';
 import FriendFace from '@/components/FriendFace';
 
+interface PerMemberClosure {
+  member_id: string | null;
+  member_name: string | null;
+  closure_type: ClosureType;
+  persuasion_pct: number;
+  agent_message: string;
+  rationale: ClosureRationale;
+}
+
 interface SessionResponse {
   session: SessionRow;
   drafts: DraftRow[];
   turns: TurnRow[];
   closure: ClosureRow | null;
   phase_commits?: PhaseParagraphCommitRow[];
+  per_member_closures?: PerMemberClosure[];
 }
 
 const CLOSURE_LABEL: Record<
@@ -109,7 +119,8 @@ export default function ResultPage({
     );
   }
 
-  const { session, drafts, closure, phase_commits = [] } = data;
+  const { session, drafts, closure, phase_commits = [], per_member_closures = [] } = data;
+  const isTeam = (session as { team_kind?: string }).team_kind === 'team';
 
   // commit된 draft만 phase/paragraph_idx 순으로 추출
   const commitMap = new Map(
@@ -220,29 +231,102 @@ export default function ResultPage({
               </div>
             </section>
 
-            {/* 3축 평가 카드 */}
+            {/* 3축 평가 카드 (팀이면 팀 전체 글 평가, 솔로면 개인 평가) */}
             {(rationale?.structure_assessment ||
               rationale?.content_assessment ||
               rationale?.feedback_acceptance) && (
-              <section className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6 fade-in">
-                <AxisCard
-                  emoji="🏛️"
-                  label="글 구조"
-                  axis={rationale?.structure_assessment}
-                  accent="border-sky-200 bg-sky-50"
-                />
-                <AxisCard
-                  emoji="💡"
-                  label="아이디어·내용"
-                  axis={rationale?.content_assessment}
-                  accent="border-emerald-200 bg-emerald-50"
-                />
-                <AxisCard
-                  emoji="👂"
-                  label="친구 피드백 수용"
-                  axis={rationale?.feedback_acceptance}
-                  accent="border-amber-200 bg-amber-50"
-                />
+              <>
+                {isTeam && (
+                  <div className="text-center mb-2 text-xs font-bold text-stone-500 uppercase tracking-wide">
+                    👥 팀 전체 글 평가
+                  </div>
+                )}
+                <section className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6 fade-in">
+                  <AxisCard
+                    emoji="🏛️"
+                    label="글 구조"
+                    axis={rationale?.structure_assessment}
+                    accent="border-sky-200 bg-sky-50"
+                  />
+                  <AxisCard
+                    emoji="💡"
+                    label="아이디어·내용"
+                    axis={rationale?.content_assessment}
+                    accent="border-emerald-200 bg-emerald-50"
+                  />
+                  <AxisCard
+                    emoji="👂"
+                    label="친구 피드백 수용"
+                    axis={rationale?.feedback_acceptance}
+                    accent="border-amber-200 bg-amber-50"
+                  />
+                </section>
+              </>
+            )}
+
+            {/* 팀모드 — 친구별 개인 평가 */}
+            {isTeam && per_member_closures.length > 0 && (
+              <section className="mb-6 fade-in">
+                <div className="text-center mb-3 text-xs font-bold text-stone-500 uppercase tracking-wide">
+                  🧑‍🤝‍🧑 친구별 개인 평가
+                </div>
+                <div className="space-y-4">
+                  {per_member_closures.map((pm, i) => {
+                    const meta = CLOSURE_LABEL[pm.closure_type];
+                    return (
+                      <div
+                        key={`${pm.member_id}-${i}`}
+                        className="rounded-2xl border-2 bg-white px-5 py-4"
+                        style={{ borderColor: meta.border }}
+                      >
+                        <div className="flex items-baseline justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-lg">{meta.emoji}</span>
+                            <span className="font-bold text-stone-800 text-base">
+                              {pm.member_name ?? pm.member_id ?? '학생'}
+                            </span>
+                          </div>
+                          <span
+                            className="text-sm font-bold"
+                            style={{ color: meta.text }}
+                          >
+                            {pm.persuasion_pct}%
+                          </span>
+                        </div>
+                        <p className="text-sm text-stone-700 leading-relaxed whitespace-pre-line">
+                          {pm.agent_message}
+                        </p>
+                        {(pm.rationale?.structure_assessment ||
+                          pm.rationale?.content_assessment ||
+                          pm.rationale?.feedback_acceptance) && (
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mt-3">
+                            <AxisCard
+                              emoji="🏛️"
+                              label="구조"
+                              axis={pm.rationale.structure_assessment}
+                              accent="border-sky-100 bg-sky-50/60"
+                              compact
+                            />
+                            <AxisCard
+                              emoji="💡"
+                              label="내용"
+                              axis={pm.rationale.content_assessment}
+                              accent="border-emerald-100 bg-emerald-50/60"
+                              compact
+                            />
+                            <AxisCard
+                              emoji="👂"
+                              label="피드백 수용"
+                              axis={pm.rationale.feedback_acceptance}
+                              accent="border-amber-100 bg-amber-50/60"
+                              compact
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </section>
             )}
 
@@ -366,27 +450,34 @@ function AxisCard({
   label,
   axis,
   accent,
+  compact = false,
 }: {
   emoji: string;
   label: string;
   axis?: ClosureAxisAssessment;
   accent: string;
+  compact?: boolean;
 }) {
+  const padding = compact ? 'px-3 py-2.5' : 'px-4 py-4';
   if (!axis) {
     return (
-      <div className={`rounded-2xl border-2 ${accent} px-4 py-4 text-center text-sm text-stone-400`}>
-        <div className="text-xl mb-1">{emoji}</div>
+      <div className={`rounded-2xl border-2 ${accent} ${padding} text-center text-sm text-stone-400`}>
+        <div className={compact ? 'text-base mb-0.5' : 'text-xl mb-1'}>{emoji}</div>
         <div className="font-bold text-stone-600 mb-1">{label}</div>
         <div className="italic">평가 정보 없음</div>
       </div>
     );
   }
   return (
-    <div className={`rounded-2xl border-2 ${accent} px-4 py-4 flex flex-col gap-2`}>
+    <div className={`rounded-2xl border-2 ${accent} ${padding} flex flex-col gap-2`}>
       <div className="flex items-baseline gap-2">
-        <span className="text-2xl">{emoji}</span>
-        <span className="font-display text-lg text-stone-800">{label}</span>
-        <span className="ml-auto text-sm font-bold text-stone-600 tabular-nums">
+        <span className={compact ? 'text-lg' : 'text-2xl'}>{emoji}</span>
+        <span className={`font-display ${compact ? 'text-sm' : 'text-lg'} text-stone-800`}>
+          {label}
+        </span>
+        <span
+          className={`ml-auto ${compact ? 'text-xs' : 'text-sm'} font-bold text-stone-600 tabular-nums`}
+        >
           {axis.score}
         </span>
       </div>
@@ -396,16 +487,18 @@ function AxisCard({
           style={{ width: `${Math.max(0, Math.min(100, axis.score))}%` }}
         />
       </div>
-      <p className="text-sm text-stone-700 leading-relaxed whitespace-pre-wrap">
+      <p
+        className={`${compact ? 'text-xs' : 'text-sm'} text-stone-700 leading-relaxed whitespace-pre-wrap`}
+      >
         {axis.comment}
       </p>
       {axis.passed && axis.passed.length > 0 && (
-        <div className="text-xs text-emerald-700">
+        <div className={`${compact ? 'text-[11px]' : 'text-xs'} text-emerald-700`}>
           ✓ {axis.passed.join(', ')}
         </div>
       )}
       {axis.failed && axis.failed.length > 0 && (
-        <div className="text-xs text-rose-700">
+        <div className={`${compact ? 'text-[11px]' : 'text-xs'} text-rose-700`}>
           ✗ {axis.failed.join(', ')}
         </div>
       )}

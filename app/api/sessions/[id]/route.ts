@@ -123,19 +123,50 @@ export async function GET(
       committed_at: s.committed_at,
     }));
 
-  // closure: scope='individual' 1행 (Plan B 단순화)
+  // closure (v2 shape): scope='individual' 또는 'team_aggregate' 둘 중 있는 것
   const closures = await listClosures(id);
-  const indClosure = closures.find((c) => c.scope === 'individual');
-  const closure = indClosure
+  const primaryClosure =
+    closures.find((c) => c.scope === 'individual') ??
+    closures.find((c) => c.scope === 'team_aggregate') ??
+    null;
+  const closure = primaryClosure
     ? {
         session_id: id,
-        closure_type: indClosure.closure_type,
-        persuasion_pct: indClosure.persuasion_pct,
-        agent_message: indClosure.agent_message,
-        rationale_json: indClosure.rationale_json,
-        created_at: indClosure.created_at,
+        closure_type: primaryClosure.closure_type,
+        persuasion_pct: primaryClosure.persuasion_pct,
+        agent_message: primaryClosure.agent_message,
+        rationale_json: primaryClosure.rationale_json,
+        created_at: primaryClosure.created_at,
       }
     : null;
+
+  // 팀모드 per_member closures를 별도로도 노출 (frontend 분기용)
+  const perMemberClosuresRaw = closures.filter((c) => c.scope === 'team_per_member');
+  // member 이름 매핑 (퍼포먼스: 한 번에)
+  const perMemberIds = perMemberClosuresRaw
+    .map((c) => c.member_id)
+    .filter((v): v is string => !!v);
+  const memberNameMap: Record<string, string> = {};
+  if (perMemberIds.length > 0) {
+    const placeholders = perMemberIds.map(() => '?').join(',');
+    const r = await db.execute({
+      sql: `SELECT member_id, real_name, nickname FROM members WHERE member_id IN (${placeholders})`,
+      args: perMemberIds,
+    });
+    for (const row of r.rows) {
+      memberNameMap[String(row.member_id)] = row.nickname
+        ? String(row.nickname)
+        : String(row.real_name);
+    }
+  }
+  const perMemberClosures = perMemberClosuresRaw.map((c) => ({
+    member_id: c.member_id,
+    member_name: c.member_id ? memberNameMap[c.member_id] ?? c.member_id : null,
+    closure_type: c.closure_type,
+    persuasion_pct: c.persuasion_pct,
+    agent_message: c.agent_message,
+    rationale: JSON.parse(c.rationale_json),
+  }));
 
   // session (v2 shape + v3 모드 필드)
   const session = {
@@ -172,5 +203,6 @@ export async function GET(
     closure,
     phase_commits,
     slots: slotsForFrontend,
+    per_member_closures: perMemberClosures,
   });
 }

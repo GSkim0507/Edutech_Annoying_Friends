@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import {
   getWorkSession,
   findOrCreateSlot,
+  findSlot,
   getLatestDraftAtCoord,
   getCommittedDraftAtCoord,
   getCommittedBodyParagraphs,
@@ -129,9 +130,21 @@ export async function POST(
   // ─── 학생 turn 저장 ───
   // body 전체 모드면 paragraph_idx=null → slot은 임의로 (body, 0) 사용
   // 단일 모드면 (phase, paragraphIdx) 슬롯 사용
-  const owner = await getSessionOwner(id);
   const slotPhase = phase as V3SlotPhase;
   const slotParaIdx = phase === 'body' ? paragraphIdx : 0;
+
+  // 팀모드: owner 없는 슬롯에 턴 추가 금지
+  if ((session as { team_kind?: string }).team_kind === 'team') {
+    const existing = await findSlot(id, slotPhase, slotParaIdx);
+    if (!existing || !existing.owner_member_id) {
+      return NextResponse.json(
+        { error: '아직 도전자 입장 안 했어. 먼저 누가 쓸지 골라줘!' },
+        { status: 409 }
+      );
+    }
+  }
+
+  const owner = await getSessionOwner(id);
   const slot = await findOrCreateSlot(id, slotPhase, slotParaIdx, owner);
 
   const studentIdx = await nextTurnIdx(id);

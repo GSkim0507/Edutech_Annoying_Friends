@@ -326,6 +326,61 @@ export async function getCommittedDraftsAll(
   };
 }
 
+/**
+ * 특정 회원이 owner인 committed 슬롯들의 콘텐츠 반환 (팀모드 per_member closure용).
+ * phase별로 묶어 표시 — 본론은 paragraph_idx 오름차순.
+ */
+export async function getCommittedDraftsByOwner(
+  workSessionId: string,
+  memberId: string
+): Promise<{ intro: string; body: string; conclusion: string; title?: string; phases: V3SlotPhase[] }> {
+  const r = await db.execute({
+    sql: `SELECT s.phase, s.paragraph_idx, d.content
+          FROM slot s JOIN draft d ON d.id = s.committed_draft_id
+          WHERE s.work_session_id = ? AND s.owner_member_id = ? AND s.status = 'committed'
+          ORDER BY s.phase, s.paragraph_idx`,
+    args: [workSessionId, memberId],
+  });
+
+  const result = {
+    intro: '',
+    body: '',
+    conclusion: '',
+    title: undefined as string | undefined,
+    phases: [] as V3SlotPhase[],
+  };
+
+  const bodyParts: { idx: number; content: string }[] = [];
+  for (const row of r.rows) {
+    const phase = String(row.phase) as V3SlotPhase;
+    const content = String(row.content);
+    if (!result.phases.includes(phase)) result.phases.push(phase);
+    if (phase === 'intro') result.intro = content;
+    else if (phase === 'conclusion') result.conclusion = content;
+    else if (phase === 'title') result.title = content;
+    else if (phase === 'body') {
+      bodyParts.push({ idx: Number(row.paragraph_idx), content });
+    }
+  }
+  bodyParts.sort((a, b) => a.idx - b.idx);
+  result.body = bodyParts.map((p, i) => `(${p.idx + 1}문단) ${p.content}`).join('\n\n');
+  return result;
+}
+
+/** 회원이 owner인 본론 paragraph_idx 배열 반환 — per_member closure에 표시용. */
+export async function getOwnedBodyParagraphIdxs(
+  workSessionId: string,
+  memberId: string
+): Promise<number[]> {
+  const r = await db.execute({
+    sql: `SELECT paragraph_idx FROM slot
+          WHERE work_session_id = ? AND owner_member_id = ? AND phase = 'body' AND status = 'committed'
+          ORDER BY paragraph_idx`,
+    args: [workSessionId, memberId],
+  });
+  return r.rows.map((row) => Number(row.paragraph_idx));
+}
+
 /** 본론에서 AI 반박 + 학생 응답을 페어로 추출 (closure prompt용). */
 export async function getBodyRebuttalsText(workSessionId: string): Promise<string> {
   const turns = await listAllTurnsForSession(workSessionId);
@@ -364,9 +419,26 @@ export async function submitSlot(slotId: number, timeUsedSec: number): Promise<v
 }
 
 export async function commitSlot(slotId: number, draftId: number): Promise<void> {
+  // commit 시 타이머 누적 — timer_started_at이 있으면 elapsed 누적 후 null로
+  const slot = await getSlot(slotId);
+  if (!slot) throw new Error('commitSlot: slot not found');
+
+  let timeUsedSec = slot.time_used_sec ?? 0;
+  if (slot.timer_started_at) {
+    const elapsed = Math.max(
+      0,
+      Math.floor((Date.now() - new Date(slot.timer_started_at).getTime()) / 1000)
+    );
+    timeUsedSec += elapsed;
+  }
+  const budget = slot.phase === 'title' ? null : 420;
+  const overrunSec = budget !== null ? Math.max(0, timeUsedSec - budget) : 0;
+
   await db.execute({
-    sql: `UPDATE slot SET status = 'committed', committed_draft_id = ?, committed_at = ? WHERE id = ?`,
-    args: [draftId, now(), slotId],
+    sql: `UPDATE slot SET status = 'committed', committed_draft_id = ?, committed_at = ?,
+                          timer_started_at = NULL, time_used_sec = ?, overrun_sec = ?
+          WHERE id = ?`,
+    args: [draftId, now(), timeUsedSec, overrunSec, slotId],
   });
 }
 
