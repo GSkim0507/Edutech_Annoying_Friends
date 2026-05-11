@@ -22,6 +22,12 @@ export interface BodyParagraphListProps {
   busyIdx?: number | null;
   /** 문단별 남은 "같이 고민" 카드 (0~2). 미지정이면 2. */
   helpRemainingByIdx?: Record<number, number>;
+  /** 팀모드일 때 문단별 작성자 표시명 (없으면 미할당 — 음영 + 도전 버튼) */
+  ownerNameByIdx?: Record<number, string | null>;
+  /** 팀모드일 때만 true. solo는 false 또는 undefined */
+  teamMode?: boolean;
+  /** 팀모드: 비할당 문단에 "도전자 입장" 버튼 클릭 콜백 */
+  onChallenge?: (idx: number) => void;
 }
 
 // 본론 최소 1문단 (페널티 적용), 정석 3문단, 최대 5문단
@@ -39,6 +45,9 @@ export default function BodyParagraphList({
   disabled,
   busyIdx,
   helpRemainingByIdx,
+  ownerNameByIdx,
+  teamMode = false,
+  onChallenge,
 }: BodyParagraphListProps) {
   const refs = useRef<(HTMLTextAreaElement | null)[]>([]);
 
@@ -58,6 +67,43 @@ export default function BodyParagraphList({
         const isCommitted = p.committed;
         const isBusy = busyIdx === p.idx;
         const isEmpty = !p.content.trim();
+        // 팀모드 + owner 미할당 = 음영 비활성 상태 (도전자 입장 대기)
+        const ownerName = ownerNameByIdx?.[p.idx] ?? null;
+        const needsChallenger = teamMode && !ownerName && !isCommitted;
+
+        // 음영 슬롯 — 도전자 입장 대기
+        if (needsChallenger) {
+          return (
+            <div
+              key={p.idx}
+              className="rounded-2xl border-2 border-dashed border-stone-300 bg-stone-100/60"
+            >
+              <div className="flex items-center justify-between px-5 py-2.5 border-b border-stone-200/60">
+                <span className="font-display text-base text-stone-400">
+                  📝 {p.idx + 1}문단
+                </span>
+                <span className="text-xs text-stone-400">대기중</span>
+              </div>
+              <div className="px-5 py-10 flex flex-col items-center gap-3">
+                <div className="text-5xl opacity-60">🛡️</div>
+                <p className="text-stone-500 text-sm">
+                  이 문단은 아직 비어있어
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onChallenge?.(p.idx)}
+                  disabled={disabled}
+                  className="mt-1 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold px-7 py-3 text-base shadow-lg hover:shadow-xl transition hover:scale-[1.04] disabled:opacity-40"
+                >
+                  ✋ 도전자 입장!
+                </button>
+                <p className="text-xs text-stone-400">
+                  누르면 자기 이름 고르고 시작
+                </p>
+              </div>
+            </div>
+          );
+        }
 
         return (
           <div
@@ -79,6 +125,11 @@ export default function BodyParagraphList({
                 >
                   📝 {p.idx + 1}문단
                 </span>
+                {teamMode && ownerName && (
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">
+                    🎯 {ownerName}
+                  </span>
+                )}
                 {isCommitted && (
                   <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-800 font-bold">
                     ✓ 확정됨

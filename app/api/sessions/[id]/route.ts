@@ -155,6 +155,15 @@ export async function GET(
     current_phase: ws.current_phase ?? 'intro',
   };
 
+  // v3 slots — 팀모드에서 문단별 owner 표시용
+  const slotsForFrontend = slots.map((s) => ({
+    id: s.id,
+    phase: s.phase,
+    paragraph_idx: s.paragraph_idx,
+    owner_member_id: s.owner_member_id,
+    status: s.status,
+  }));
+
   return NextResponse.json({
     session,
     drafts,
@@ -162,5 +171,6 @@ export async function GET(
     calibrations,
     closure,
     phase_commits,
+    slots: slotsForFrontend,
   });
 }

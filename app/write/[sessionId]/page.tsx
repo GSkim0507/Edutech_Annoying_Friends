@@ -49,6 +49,14 @@ const PHASE_HINT: Record<Exclude<Phase, 'done'>, string> = {
     '글 전체를 잘 보여줄 제목을 한 줄로 정해봐. 너무 길지 않게(10~25자), 주장이나 호기심이 보이게!',
 };
 
+interface SlotInfo {
+  id: number;
+  phase: 'intro' | 'body' | 'conclusion' | 'title';
+  paragraph_idx: number;
+  owner_member_id: string | null;
+  status: string;
+}
+
 interface SessionState {
   session: SessionRow;
   drafts: DraftRow[];
@@ -56,6 +64,7 @@ interface SessionState {
   calibrations: CalibrationRow[];
   phase_commits?: PhaseParagraphCommitRow[];
   closure: unknown;
+  slots?: SlotInfo[];
 }
 
 type ConfirmKind =
@@ -82,6 +91,14 @@ export default function WritePage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [apiKey, setApiKey] = useState('');
+
+  // 팀모드: "도전자 입장" 모달 (controlled). null이면 닫힘.
+  const [challengeSlot, setChallengeSlot] = useState<{
+    phase: 'intro' | 'body' | 'conclusion' | 'title';
+    paragraphIdx: number;
+  } | null>(null);
+  // 회원 ID → 표시명 (팀 roster)
+  const [memberNameMap, setMemberNameMap] = useState<Record<string, string>>({});
 
   // 서론·결론·제목 단일 draft / 본론 다문단
   const [introText, setIntroText] = useState('');
@@ -136,6 +153,32 @@ export default function WritePage({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? '세션 로드 실패');
       setState(data);
+
+      // 팀모드면 roster 회원 이름 매핑 로드
+      const sessRaw = data.session as { team_kind?: string };
+      if (sessRaw.team_kind === 'team') {
+        try {
+          const map = JSON.parse(
+            localStorage.getItem('annoying-classmate:team-roster') ?? '{}'
+          );
+          const ids: string[] = Array.isArray(map[sessionId]) ? map[sessionId] : [];
+          if (ids.length > 0) {
+            const r = await fetch(
+              `/api/sessions/${sessionId}/members?ids=${ids.join(',')}`
+            );
+            if (r.ok) {
+              const md = await r.json();
+              const map2: Record<string, string> = {};
+              for (const m of md.members ?? []) {
+                map2[m.memberId] = m.name;
+              }
+              setMemberNameMap(map2);
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
       const phase = data.session.current_phase as Phase;
       if (phase === 'done') {
         router.replace(`/result/${sessionId}`);
@@ -751,23 +794,43 @@ export default function WritePage({
                 className="draft-input w-full min-h-[400px] resize-none px-5 py-4 text-stone-800 focus:outline-none placeholder:text-stone-300 rounded-2xl border-2 border-amber-200 bg-amber-50/30"
               />
             )}
-            {phase === 'body' && (
-              <BodyParagraphList
-                paragraphs={bodyParagraphs}
-                onChange={handleBodyChange}
-                onAdd={handleBodyAdd}
-                onRemove={handleBodyRemove}
-                onHelp={handleParagraphHelp}
-                onShow={handleParagraphShow}
-                disabled={pendingAction !== null}
-                busyIdx={
-                  pendingAction === 'submit' || pendingAction === 'help'
-                    ? helpForBodyIdx
-                    : null
+            {phase === 'body' && (() => {
+              const teamMode =
+                (state.session as { team_kind?: string }).team_kind === 'team';
+              // 본론 paragraph별 owner 이름 매핑
+              const ownerByIdx: Record<number, string | null> = {};
+              if (teamMode && state.slots) {
+                for (const s of state.slots) {
+                  if (s.phase === 'body') {
+                    ownerByIdx[s.paragraph_idx] = s.owner_member_id
+                      ? memberNameMap[s.owner_member_id] ?? '?'
+                      : null;
+                  }
                 }
-                helpRemainingByIdx={helpRemainingByBodyIdx}
-              />
-            )}
+              }
+              return (
+                <BodyParagraphList
+                  paragraphs={bodyParagraphs}
+                  onChange={handleBodyChange}
+                  onAdd={handleBodyAdd}
+                  onRemove={handleBodyRemove}
+                  onHelp={handleParagraphHelp}
+                  onShow={handleParagraphShow}
+                  disabled={pendingAction !== null}
+                  busyIdx={
+                    pendingAction === 'submit' || pendingAction === 'help'
+                      ? helpForBodyIdx
+                      : null
+                  }
+                  helpRemainingByIdx={helpRemainingByBodyIdx}
+                  teamMode={teamMode}
+                  ownerNameByIdx={ownerByIdx}
+                  onChallenge={(idx) =>
+                    setChallengeSlot({ phase: 'body', paragraphIdx: idx })
+                  }
+                />
+              );
+            })()}
             {phase === 'conclusion' && (
               <textarea
                 value={conclusionText}
@@ -916,17 +979,16 @@ export default function WritePage({
         </aside>
       </div>
 
-      {/* SlotEntryConfirm — 팀모드일 때 슬롯 진입 시 작성자 확인 (C1) */}
+      {/* SlotEntryConfirm — '도전자 입장' 버튼 클릭 시에만 열림 */}
       <SlotEntryConfirm
+        open={challengeSlot !== null}
         sessionId={sessionId}
-        phase={phase as 'intro' | 'body' | 'conclusion' | 'title'}
-        paragraphIdx={currentParagraphIdx}
-        teamKind={(state.session as { team_kind?: 'solo' | 'team' }).team_kind ?? 'solo'}
-        currentOwnerMemberId={
-          (state.session as { owner_member_id?: string | null }).owner_member_id ?? null
-        }
+        phase={challengeSlot?.phase ?? 'body'}
+        paragraphIdx={challengeSlot?.paragraphIdx ?? 0}
+        onClose={() => setChallengeSlot(null)}
         onConfirmed={() => {
-          /* owner confirmed — SlotTimer가 자동으로 시작됨 */
+          setChallengeSlot(null);
+          fetchState(); // owner 반영을 위해 state 재조회
         }}
       />
 
