@@ -778,13 +778,24 @@ export default function WritePage({
                 쓰기
               </h2>
               <div className="flex items-center gap-2">
-                <SlotTimer
-                  key={`${phase}-${currentParagraphIdx}`}
-                  sessionId={sessionId}
-                  phase={phase}
-                  paragraphIdx={currentParagraphIdx}
-                  paused={pendingAction === 'submit' || pendingAction === 'help'}
-                />
+                {(() => {
+                  // owner 변경(=도전자 입장 후) 시 SlotTimer를 강제 remount해서
+                  // start API를 새로 호출하도록 key에 owner도 포함.
+                  const currentSlotOwner =
+                    state.slots?.find(
+                      (s) =>
+                        s.phase === phase && s.paragraph_idx === currentParagraphIdx
+                    )?.owner_member_id ?? '';
+                  return (
+                    <SlotTimer
+                      key={`${phase}-${currentParagraphIdx}-${currentSlotOwner}`}
+                      sessionId={sessionId}
+                      phase={phase}
+                      paragraphIdx={currentParagraphIdx}
+                      paused={pendingAction === 'submit' || pendingAction === 'help'}
+                    />
+                  );
+                })()}
                 <span className="text-xs text-stone-400 font-bold">
                   {getCurrentText().length}자
                 </span>
