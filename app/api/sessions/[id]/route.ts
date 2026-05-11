@@ -137,7 +137,7 @@ export async function GET(
       }
     : null;
 
-  // session (v2 shape)
+  // session (v2 shape + v3 모드 필드)
   const session = {
     id: ws.id,
     persona_name: personaName,
@@ -146,6 +146,11 @@ export async function GET(
     title: ws.title,
     started_at: ws.started_at,
     last_updated: ws.last_updated,
+    // v3 추가 필드
+    mode: ws.mode,
+    focus_part: ws.focus_part,
+    team_kind: ws.team_kind,
+    owner_member_id: ownerMemberId,
     status: ws.status === 'in_progress' ? 'active' : ws.status, // v2 enum
     current_phase: ws.current_phase ?? 'intro',
   };

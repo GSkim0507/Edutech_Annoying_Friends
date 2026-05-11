@@ -24,6 +24,7 @@ import WinGauge from '@/components/WinGauge';
 import PrecedingContext from '@/components/PrecedingContext';
 import DictionaryFloater from '@/components/DictionaryFloater';
 import SlotTimer from '@/components/SlotTimer';
+import SlotEntryConfirm from '@/components/SlotEntryConfirm';
 
 const API_KEY_STORAGE = 'annoying-classmate:api-key';
 const TUTORIAL_SHOWN_KEY = 'annoying-classmate:tutorial-shown';
@@ -914,6 +915,20 @@ export default function WritePage({
           </div>
         </aside>
       </div>
+
+      {/* SlotEntryConfirm — 팀모드일 때 슬롯 진입 시 작성자 확인 (C1) */}
+      <SlotEntryConfirm
+        sessionId={sessionId}
+        phase={phase as 'intro' | 'body' | 'conclusion' | 'title'}
+        paragraphIdx={currentParagraphIdx}
+        teamKind={(state.session as { team_kind?: 'solo' | 'team' }).team_kind ?? 'solo'}
+        currentOwnerMemberId={
+          (state.session as { owner_member_id?: string | null }).owner_member_id ?? null
+        }
+        onConfirmed={() => {
+          /* owner confirmed — SlotTimer가 자동으로 시작됨 */
+        }}
+      />
 
       {/* HelpDomainModal */}
       <HelpDomainModal
