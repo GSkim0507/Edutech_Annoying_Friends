@@ -213,35 +213,19 @@ export default function LobbyPage() {
   }
 
   return (
-    <main className="flex-1 px-4 py-6 bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
-      <div className="w-full max-w-xl mx-auto">
-        {/* 상단 헤더 — 좌: 브랜드 / 우: 이어서 쓰기 */}
-        <header className="flex items-center justify-between mb-6 fade-in">
-          <div className="flex items-center gap-3">
-            <div className="wiggle">
-              <FriendFace mood="sharp" size={56} />
-            </div>
-            <div>
-              <div className="font-display text-xl text-stone-800 leading-tight">
-                잘난척 까칠한 친구
-              </div>
-              <div className="text-xs text-stone-500">
-                나랑 주장 글쓰기 해볼래? 😏
-              </div>
-            </div>
+    <main className="flex-1 px-4 py-8 bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
+      <div className="w-full max-w-2xl mx-auto">
+        {/* 상단 헤더 — 마스코트 + 타이틀 (중앙 정렬, 크게) */}
+        <header className="text-center mb-8 fade-in">
+          <div className="flex justify-center mb-4 wiggle">
+            <FriendFace mood="sharp" size={140} />
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setError(null);
-              setResumeId('');
-              setResumeModalOpen(true);
-            }}
-            className="rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold px-4 py-2.5 text-sm shadow-md hover:scale-[1.02] transition flex items-center gap-1.5"
-          >
-            <span>📂</span>
-            <span className="hidden sm:inline">이어서 쓰기</span>
-          </button>
+          <h1 className="font-display text-4xl sm:text-5xl text-stone-800 mb-2">
+            잘난척 까칠한 친구
+          </h1>
+          <p className="text-base text-stone-600">
+            나랑 주장 글쓰기 해볼래? 😏
+          </p>
         </header>
 
         {/* 새 글쓰기 — progressive disclosure 폼 */}
@@ -448,7 +432,22 @@ export default function LobbyPage() {
           </div>
         )}
 
-        <footer className="text-center text-xs text-stone-400 mt-6">
+        {/* 이어서 쓰기 — 하단 작게 (잘 안 보이게) */}
+        <div className="text-center mt-8">
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setResumeId('');
+              setResumeModalOpen(true);
+            }}
+            className="text-xs text-stone-400 hover:text-sky-600 underline underline-offset-4 transition"
+          >
+            이전 글 이어서 쓰기
+          </button>
+        </div>
+
+        <footer className="text-center text-xs text-stone-400 mt-4">
           ICCE 2026 prototype · LC paradigm grounded in 2022 Korean National Curriculum
         </footer>
       </div>
