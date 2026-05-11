@@ -305,6 +305,49 @@ export async function getLatestSignalsTurn(workSessionId: string): Promise<TurnV
   return (r.rows[0] as unknown as TurnV3Row) ?? null;
 }
 
+/** 모든 committed draft을 phase별로 합쳐 반환 (closure 입력용). */
+export async function getCommittedDraftsAll(
+  workSessionId: string
+): Promise<{ intro: string; body: string; conclusion: string; title?: string }> {
+  const intro = await getCommittedDraftAtCoord(workSessionId, 'intro', 0);
+  const conclusion = await getCommittedDraftAtCoord(workSessionId, 'conclusion', 0);
+  const titleCommit = await getCommittedDraftAtCoord(workSessionId, 'title', 0);
+  const bodyParagraphs = await getCommittedBodyParagraphs(workSessionId);
+
+  const bodyJoined = bodyParagraphs
+    .map((p, i) => `(${i + 1}문단) ${p.content}`)
+    .join('\n\n');
+
+  return {
+    intro: intro?.content ?? '',
+    body: bodyJoined,
+    conclusion: conclusion?.content ?? '',
+    title: titleCommit?.content ?? undefined,
+  };
+}
+
+/** 본론에서 AI 반박 + 학생 응답을 페어로 추출 (closure prompt용). */
+export async function getBodyRebuttalsText(workSessionId: string): Promise<string> {
+  const turns = await listAllTurnsForSession(workSessionId);
+  const bodyTurns = turns.filter((t) => t.phase === 'body');
+
+  const lines: string[] = [];
+  for (let i = 0; i < bodyTurns.length; i++) {
+    const t = bodyTurns[i];
+    if (t.role === 'assistant' && (t.tone === 'annoying' || t.domain === 'writing')) {
+      const paraTag =
+        typeof t.paragraph_idx === 'number' ? `[본론 ${t.paragraph_idx + 1}문단] ` : '';
+      lines.push(`${paraTag}[AI 반박] ${t.content}`);
+      const next = bodyTurns[i + 1];
+      if (next && next.role === 'student') {
+        lines.push(`${paraTag}[학생 응답] ${next.content.slice(0, 200)}`);
+      }
+      lines.push('');
+    }
+  }
+  return lines.join('\n').trim();
+}
+
 export async function startSlotTimer(slotId: number): Promise<void> {
   await db.execute({
     sql: `UPDATE slot SET status = 'active', timer_started_at = ? WHERE id = ?`,
