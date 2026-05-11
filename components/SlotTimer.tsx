@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 
 interface SlotTimerProps {
   sessionId: string;
@@ -8,83 +8,146 @@ interface SlotTimerProps {
   paragraphIdx: number;
   /** 슬롯이 active 상태가 아닐 때 타이머를 표시하지 않음 (committed/submitted) */
   disabled?: boolean;
+  /** 외부 일시정지 신호 (예: 친구 설득하기 진행 중). true면 timer가 pause 처리 */
+  paused?: boolean;
 }
 
 interface TimerState {
-  timerStartedAt: string | null;
-  status: string;
-  timeBudgetSec: number | null;
+  startedAt: string | null;
+  usedSec: number;
 }
 
 const BUDGET_SEC = 420; // 7분
 
 /**
- * 슬롯 진입 시 timer를 시작하고, 1초마다 카운트다운 갱신.
- * - title phase는 표시하지 않음.
- * - 7분 이내: 정상 카운트다운
- * - 7분 초과: +N분 NN초 표시 (작성 계속 가능)
- * - 새로고침 시 wall-clock 기반 복원 (서버의 timer_started_at)
+ * 슬롯 타이머 (문단별, wall-clock 기반, 일시정지/재개 지원).
+ *
+ * 동작:
+ *   - mount: POST {action:'start'} → 누적 usedSec + 시작 시각
+ *   - unmount(or key 변경): POST {action:'pause'} → elapsed 누적 후 멈춤
+ *   - paused prop true가 되면 즉시 pause
+ *   - paused prop false로 돌아오면 resume(start 호출)
+ *
+ * 표시: elapsed = usedSec + (now - startedAt if running else 0)
+ * 7분 초과 시 +N분 표시 (작성 계속 가능).
  */
 export default function SlotTimer({
   sessionId,
   phase,
   paragraphIdx,
   disabled = false,
+  paused = false,
 }: SlotTimerProps) {
   const [state, setState] = useState<TimerState | null>(null);
   const [tick, setTick] = useState(0);
-  const startedRef = useRef<string | null>(null);
 
-  // 슬롯 변경 시 timer 시작/조회
+  // 시작/재개
+  async function postStart() {
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/slot-timer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phase, paragraphIdx, action: 'start' }),
+      });
+      const data = await res.json();
+      if (data.skipped) {
+        setState(null);
+        return;
+      }
+      setState({
+        startedAt: data.timerStartedAt ?? null,
+        usedSec: data.timeUsedSec ?? 0,
+      });
+    } catch {
+      setState(null);
+    }
+  }
+  async function postPause() {
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/slot-timer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phase, paragraphIdx, action: 'pause' }),
+      });
+      const data = await res.json();
+      if (data.skipped) return;
+      setState({
+        startedAt: null,
+        usedSec: data.timeUsedSec ?? 0,
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  // mount + key 변경 시 start; unmount 시 pause
   useEffect(() => {
     if (disabled || phase === 'title') {
       setState(null);
       return;
     }
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/sessions/${sessionId}/slot-timer`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phase, paragraphIdx }),
-        });
-        const data = await res.json();
-        if (cancelled) return;
-        if (data.skipped || !data.timerStartedAt) {
-          setState(null);
-          return;
+    if (paused) {
+      // 초기 mount인데 paused면 일단 상태만 조회
+      (async () => {
+        try {
+          const r = await fetch(
+            `/api/sessions/${sessionId}/slot-timer?phase=${phase}&paragraph_idx=${paragraphIdx}`
+          );
+          const data = await r.json();
+          if (data.skipped) return setState(null);
+          setState({ startedAt: data.timerStartedAt ?? null, usedSec: data.timeUsedSec ?? 0 });
+        } catch {
+          // ignore
         }
-        startedRef.current = data.timerStartedAt;
-        setState({
-          timerStartedAt: data.timerStartedAt,
-          status: 'active',
-          timeBudgetSec: BUDGET_SEC,
-        });
-      } catch {
-        setState(null);
-      }
-    })();
+      })();
+    } else {
+      postStart();
+    }
+
+    // cleanup: 다른 paragraph로 이동 또는 unmount 시 pause
     return () => {
-      cancelled = true;
+      // fire-and-forget — 응답 안 기다림
+      fetch(`/api/sessions/${sessionId}/slot-timer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phase, paragraphIdx, action: 'pause' }),
+      }).catch(() => {});
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, phase, paragraphIdx, disabled]);
+
+  // paused prop 변화 감지 — running ↔ paused 전환
+  useEffect(() => {
+    if (!state) return;
+    if (paused && state.startedAt) {
+      postPause();
+    } else if (!paused && !state.startedAt && !disabled && phase !== 'title') {
+      postStart();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused]);
 
   // 1초마다 tick
   useEffect(() => {
-    if (!state?.timerStartedAt) return;
+    if (!state?.startedAt) return;
     const t = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(t);
-  }, [state?.timerStartedAt]);
+  }, [state?.startedAt]);
 
-  if (!state?.timerStartedAt || phase === 'title') return null;
+  if (!state || phase === 'title') return null;
+  if (state.usedSec === 0 && state.startedAt === null) return null;
 
-  const startedMs = new Date(state.timerStartedAt).getTime();
-  const elapsedSec = Math.max(0, Math.floor((Date.now() - startedMs) / 1000));
-  const budget = state.timeBudgetSec ?? BUDGET_SEC;
-  const overrun = elapsedSec > budget;
-  const remaining = overrun ? 0 : budget - elapsedSec;
-  const overrunSec = overrun ? elapsedSec - budget : 0;
+  let elapsedSec = state.usedSec;
+  if (state.startedAt) {
+    elapsedSec += Math.max(
+      0,
+      Math.floor((Date.now() - new Date(state.startedAt).getTime()) / 1000)
+    );
+  }
+
+  const overrun = elapsedSec > BUDGET_SEC;
+  const remaining = overrun ? 0 : BUDGET_SEC - elapsedSec;
+  const overrunSec = overrun ? elapsedSec - BUDGET_SEC : 0;
 
   function fmt(sec: number): string {
     const m = Math.floor(sec / 60);
@@ -98,22 +161,29 @@ export default function SlotTimer({
     return `+${m}분 ${s}초`;
   }
 
-  // 색상 — 정상→경고→초과
+  const isPaused = !state.startedAt;
   const color = overrun
     ? 'text-rose-600 bg-rose-50 border-rose-200'
-    : remaining < 60
-      ? 'text-amber-700 bg-amber-50 border-amber-200'
-      : 'text-emerald-700 bg-emerald-50 border-emerald-200';
+    : isPaused
+      ? 'text-stone-500 bg-stone-100 border-stone-200'
+      : remaining < 60
+        ? 'text-amber-700 bg-amber-50 border-amber-200'
+        : 'text-emerald-700 bg-emerald-50 border-emerald-200';
 
-  // 키 보존을 위한 tick 의존성 사용 (useState 갱신이 렌더 트리거)
   void tick;
 
   return (
     <div
       className={`inline-flex items-center gap-2 rounded-2xl border-2 px-3 py-1.5 text-sm font-mono font-bold ${color}`}
-      title={overrun ? '시간을 넘었지만 계속 써도 돼' : '문단 작성 시간'}
+      title={
+        isPaused
+          ? '잠시 멈춤 — 다시 글 쓰기 시작하면 흘러가'
+          : overrun
+            ? '시간을 넘었지만 계속 써도 돼'
+            : '문단 작성 시간'
+      }
     >
-      <span>⏱</span>
+      <span>{isPaused ? '⏸' : '⏱'}</span>
       {overrun ? (
         <>
           <span>0:00</span>

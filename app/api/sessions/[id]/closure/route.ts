@@ -102,10 +102,17 @@ export async function POST(
   const fullDraft = await getCommittedDraftsAll(id);
   const rebuttalsAndResponses = await getBodyRebuttalsText(id);
 
+  // 집중모드면 focus_part만 평가하도록 prompt에 명시
+  const focusedOn =
+    session.mode === 'focused' && session.focus_part
+      ? (session.focus_part as 'intro' | 'body' | 'conclusion')
+      : null;
+
   const prompt = buildClosurePrompt({
     session: sessionForPrompt,
     fullDraft,
     rebuttalsAndResponses,
+    focusedOn,
   });
 
   async function callOnce(reinforce: boolean): Promise<string> {

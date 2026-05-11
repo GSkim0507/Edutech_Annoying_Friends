@@ -755,9 +755,11 @@ export default function WritePage({
               </h2>
               <div className="flex items-center gap-2">
                 <SlotTimer
+                  key={`${phase}-${currentParagraphIdx}`}
                   sessionId={sessionId}
                   phase={phase}
                   paragraphIdx={currentParagraphIdx}
+                  paused={pendingAction === 'submit' || pendingAction === 'help'}
                 />
                 <span className="text-xs text-stone-400 font-bold">
                   {getCurrentText().length}자
@@ -971,11 +973,16 @@ export default function WritePage({
                 readyForNextSignal ? 'ready-pulse' : ''
               }`}
             >
-              {phase === 'title'
-                ? '✅ 글 마무리'
-                : phase === 'body'
-                  ? '➡️ 본론 마무리 → 결론으로'
-                  : '➡️ 다음으로'}
+              {(() => {
+                // 집중모드: focus_part만 작성하므로 phase 끝 = 글 마무리
+                const sess = state.session as { mode?: string };
+                const isFocused = sess.mode === 'focused';
+                if (phase === 'title') return '✅ 글 마무리';
+                if (isFocused) return '✨ 다 썼어! 친구한테 보여주기';
+                if (phase === 'body') return '➡️ 본론 마무리 → 결론으로';
+                if (phase === 'conclusion') return '➡️ 제목 짓기';
+                return '➡️ 다음으로';
+              })()}
             </button>
           </div>
         </section>
@@ -1080,21 +1087,27 @@ export default function WritePage({
       />
       <ConfirmDialog
         open={confirmKind?.kind === 'commit'}
-        title={
-          phase === 'body'
-            ? '본론 다 썼어? 결론으로 갈까?'
-            : phase === 'conclusion'
-              ? '결론 확정하고 제목 정하러 갈까?'
-              : '다음으로 넘어갈까?'
-        }
+        title={(() => {
+          const isFocused = (state.session as { mode?: string }).mode === 'focused';
+          if (isFocused) return '다 썼어? 친구한테 보여줄까?';
+          if (phase === 'body') return '본론 다 썼어? 결론으로 갈까?';
+          if (phase === 'conclusion') return '결론 확정하고 제목 정하러 갈까?';
+          return '다음으로 넘어갈까?';
+        })()}
         emoji="➡️"
-        message={
-          phase === 'body'
-            ? `본론 ${bodyParagraphs.length}문단을 모두 확정하면 결론으로 넘어가.\n나중에 다시 돌아올 수는 있어!`
-            : phase === 'conclusion'
-              ? '결론까지 다 썼네! 이제 글의 제목을 정할 차례야.\n나중에 다시 돌아올 수 있어.'
-              : `이 ${PHASE_LABEL[phase]}은 이 정도면 됐다고 생각하는 거지?\n다음 단계로 넘어가도 나중에 돌아올 수 있어.`
-        }
+        message={(() => {
+          const isFocused = (state.session as { mode?: string }).mode === 'focused';
+          if (isFocused) {
+            return '이 부분만 평가 받을 거야.\n친구가 이 글에 대해 몇 % 설득됐는지 알려줄게!';
+          }
+          if (phase === 'body') {
+            return `본론 ${bodyParagraphs.length}문단을 모두 확정하면 결론으로 넘어가.\n나중에 다시 돌아올 수는 있어!`;
+          }
+          if (phase === 'conclusion') {
+            return '결론까지 다 썼네! 이제 글의 제목을 정할 차례야.\n나중에 다시 돌아올 수 있어.';
+          }
+          return `이 ${PHASE_LABEL[phase]}은 이 정도면 됐다고 생각하는 거지?\n다음 단계로 넘어가도 나중에 돌아올 수 있어.`;
+        })()}
         confirmText="응, 다음으로!"
         cancelText="조금 더 다듬을게"
         variant="go"
