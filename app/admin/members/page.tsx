@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 interface Member {
   member_id: string;
@@ -15,6 +16,7 @@ interface Member {
 }
 
 export default function MembersPage() {
+  const router = useRouter();
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -160,6 +162,12 @@ export default function MembersPage() {
                       {m.session_count} / {m.slot_count}
                     </td>
                     <td className="px-4 py-3 text-right space-x-2">
+                      <button
+                        onClick={() => router.push(`/admin/members/${m.member_id}`)}
+                        className="text-xs bg-sky-500 hover:bg-sky-600 text-white font-bold px-3 py-1 rounded-lg"
+                      >
+                        상세
+                      </button>
                       {m.status === 'pending' && (
                         <button
                           onClick={() => activate(m.member_id)}
