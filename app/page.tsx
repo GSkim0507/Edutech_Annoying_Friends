@@ -214,7 +214,7 @@ export default function LobbyPage() {
 
   return (
     <main className="flex-1 px-4 py-8 bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
-      <div className="w-full max-w-2xl mx-auto">
+      <div className="w-full max-w-4xl mx-auto">
         {/* 상단 헤더 — 마스코트 + 타이틀 (중앙 정렬, 크게) */}
         <header className="text-center mb-8 fade-in">
           <div className="flex justify-center mb-4 wiggle">
@@ -231,23 +231,23 @@ export default function LobbyPage() {
         {/* 새 글쓰기 — progressive disclosure 폼 */}
         <form
           onSubmit={handleStart}
-          className="bg-white rounded-3xl shadow-md border-2 border-amber-100 px-4 sm:px-5 py-6 mb-5 fade-in"
+          className="bg-white rounded-3xl shadow-md border-2 border-amber-100 px-5 sm:px-8 py-8 mb-5 fade-in"
         >
           <div className="flex items-center justify-between mb-1">
-            <h2 className="font-display text-2xl text-stone-800 flex items-center gap-2">
+            <h2 className="font-display text-3xl text-stone-800 flex items-center gap-2">
               ✏️ 새 글쓰기
             </h2>
             {(mode !== null || teamKind !== null || topic.length > 0) && (
               <button
                 type="button"
                 onClick={resetAll}
-                className="text-xs text-stone-400 hover:text-stone-600"
+                className="text-sm text-stone-400 hover:text-stone-600"
               >
                 처음부터 ↻
               </button>
             )}
           </div>
-          <p className="text-xs text-stone-500 mb-5">
+          <p className="text-sm text-stone-500 mb-6">
             아래로 내려가면서 하나씩 골라줘
           </p>
 
@@ -365,7 +365,7 @@ export default function LobbyPage() {
                   onClick={() =>
                     setMembers((prev) => [...prev, { kind: 'empty' }])
                   }
-                  className="text-sm text-amber-600 font-bold hover:text-amber-700"
+                  className="text-base text-amber-600 font-bold hover:text-amber-700"
                 >
                   + 팀원 더 추가
                 </button>
@@ -383,16 +383,16 @@ export default function LobbyPage() {
               maxLength={80}
               spellCheck={false}
               autoCorrect="off"
-              className="w-full rounded-2xl border-2 border-stone-200 px-4 py-3 text-base focus:outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
+              className="w-full rounded-2xl border-2 border-stone-200 px-5 py-4 text-lg focus:outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
             />
           </FormSection>
 
           {/* 제출 버튼 */}
-          <div className="mt-6 flex justify-end">
+          <div className="mt-8 flex justify-end">
             <button
               type="submit"
               disabled={submitting || !canStart}
-              className="rounded-2xl bg-amber-500 hover:bg-amber-600 disabled:bg-stone-300 disabled:cursor-not-allowed text-white font-bold px-7 py-3 text-base shadow-lg hover:shadow-xl transition hover:scale-[1.02]"
+              className="rounded-2xl bg-amber-500 hover:bg-amber-600 disabled:bg-stone-300 disabled:cursor-not-allowed text-white font-bold px-9 py-4 text-lg shadow-lg hover:shadow-xl transition hover:scale-[1.02]"
             >
               {submitting ? '시작 중...' : '🚀 시작하기'}
             </button>
@@ -523,11 +523,11 @@ function FormSection({
 }) {
   return (
     <div
-      className={`mt-5 pt-5 border-t border-stone-100 first:border-t-0 first:pt-0 first:mt-0 transition-opacity ${
+      className={`mt-7 pt-7 border-t border-stone-100 first:border-t-0 first:pt-0 first:mt-0 transition-opacity ${
         active ? 'opacity-100' : 'opacity-40 pointer-events-none select-none'
       }`}
     >
-      <p className="text-sm font-bold text-stone-700 mb-3">{label}</p>
+      <p className="text-lg font-bold text-stone-700 mb-4">{label}</p>
       {children}
     </div>
   );
@@ -554,19 +554,19 @@ function ChoiceCard({
       type="button"
       onClick={onClick}
       className={`rounded-2xl border-2 ${
-        compact ? 'p-3' : 'p-5'
+        compact ? 'p-4' : 'p-7'
       } text-center transition hover:scale-[1.02] ${
         selected
           ? 'bg-amber-50 border-amber-400 shadow-md'
           : 'bg-white border-stone-200 hover:border-amber-300 hover:bg-amber-50/40'
       }`}
     >
-      <div className={compact ? 'text-2xl mb-1' : 'text-4xl mb-2'}>{emoji}</div>
-      <div className={`font-bold text-stone-800 ${compact ? 'text-sm' : ''}`}>
+      <div className={compact ? 'text-4xl mb-2' : 'text-6xl mb-3'}>{emoji}</div>
+      <div className={`font-bold text-stone-800 ${compact ? 'text-base' : 'text-xl'}`}>
         {title}
       </div>
       {desc && !compact && (
-        <div className="text-xs text-stone-500 mt-1">{desc}</div>
+        <div className="text-sm text-stone-500 mt-1.5">{desc}</div>
       )}
     </button>
   );
@@ -622,14 +622,14 @@ function PersonRow({
         : '';
 
   return (
-    <div className="rounded-2xl border-2 border-stone-200 bg-stone-50/60 p-3">
-      <div className="flex items-center gap-2 mb-2">
-        <span className="text-sm font-bold text-stone-700">{label}</span>
+    <div className="rounded-2xl border-2 border-stone-200 bg-stone-50/60 p-4">
+      <div className="flex items-center gap-2 mb-3">
+        <span className="text-base font-bold text-stone-700">{label}</span>
         {onRemove && (
           <button
             type="button"
             onClick={onRemove}
-            className="ml-auto text-xs text-stone-400 hover:text-rose-600"
+            className="ml-auto text-sm text-stone-400 hover:text-rose-600"
             aria-label="삭제"
           >
             ✕
@@ -639,7 +639,7 @@ function PersonRow({
       <select
         value={selectedValue}
         onChange={(e) => handleSelectChange(e.target.value)}
-        className="w-full rounded-xl border-2 border-stone-200 bg-white px-3 py-2.5 text-base focus:outline-none focus:border-amber-400"
+        className="w-full rounded-xl border-2 border-stone-200 bg-white px-4 py-3 text-lg focus:outline-none focus:border-amber-400"
       >
         <option value="">— 골라줘 —</option>
         {available.map((m) => (
@@ -660,7 +660,7 @@ function PersonRow({
             onChange={(e) => onChange({ ...slot, name: e.target.value })}
             placeholder="이름 또는 별명"
             maxLength={20}
-            className="w-full rounded-xl border-2 border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+            className="w-full rounded-xl border-2 border-stone-200 px-4 py-3 text-base focus:outline-none focus:border-amber-400"
             autoFocus
           />
           {showGradePicker && (
@@ -670,7 +670,7 @@ function PersonRow({
                   key={g}
                   type="button"
                   onClick={() => onChange({ ...slot, grade: g })}
-                  className={`py-2 rounded-xl text-sm font-bold border-2 transition ${
+                  className={`py-2.5 rounded-xl text-base font-bold border-2 transition ${
                     slot.grade === g
                       ? 'bg-amber-400 border-amber-500 text-white shadow-sm'
                       : 'bg-white border-stone-200 text-stone-600 hover:border-amber-300'
@@ -685,7 +685,7 @@ function PersonRow({
       )}
 
       {slot.kind === 'existing' && (
-        <div className="mt-2 text-xs text-emerald-600 font-bold">
+        <div className="mt-3 text-sm text-emerald-600 font-bold">
           ✓ {slot.displayName} · {slot.grade}학년
         </div>
       )}
