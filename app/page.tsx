@@ -11,7 +11,7 @@ const TEAM_ROSTER_STORAGE = 'annoying-classmate:team-roster';
 type Mode = 'full' | 'focused';
 type FocusPart = 'intro' | 'body' | 'conclusion';
 type TeamKind = 'solo' | 'team';
-type LobbyStep = 'mode' | 'focus' | 'team' | 'roster' | 'topic';
+type LobbyStep = 'mode' | 'focus' | 'team' | 'who';
 
 interface RecentSession {
   id: string;
@@ -20,21 +20,54 @@ interface RecentSession {
   startedAt: string;
 }
 
+interface ActiveMember {
+  memberId: string;
+  realName: string;
+  nickname: string | null;
+  grade: number;
+  displayName: string;
+}
+
+// 학생 슬롯 (팀장 또는 팀원)
+// existing: 기존 active 회원 선택 / new: 신규 학생 (직접 입력)
+type PersonSlot =
+  | { kind: 'existing'; memberId: string; displayName: string; grade: number }
+  | { kind: 'new'; name: string; grade: number }
+  | { kind: 'empty' };
+
 export default function LobbyPage() {
   const router = useRouter();
   const [step, setStep] = useState<LobbyStep>('mode');
   const [mode, setMode] = useState<Mode>('full');
   const [focusPart, setFocusPart] = useState<FocusPart | null>(null);
   const [teamKind, setTeamKind] = useState<TeamKind>('solo');
-  const [teamMembers, setTeamMembers] = useState<string[]>(['']);
-  const [personaName, setPersonaName] = useState('');
-  const [grade, setGrade] = useState<4 | 5 | 6>(5);
   const [topic, setTopic] = useState('');
+  const [activeMembers, setActiveMembers] = useState<ActiveMember[]>([]);
+
+  // 팀장 (혹은 solo일 때 본인) + 팀원들
+  const [leader, setLeader] = useState<PersonSlot>({ kind: 'empty' });
+  const [members, setMembers] = useState<PersonSlot[]>([]);
+
   const [resumeId, setResumeId] = useState('');
   const [resumeModalOpen, setResumeModalOpen] = useState(false);
   const [recentSessions, setRecentSessions] = useState<RecentSession[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // 페이지 진입 시 active 회원 로드
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/members');
+        const data = await res.json();
+        if (Array.isArray(data.members)) {
+          setActiveMembers(data.members);
+        }
+      } catch {
+        // ignore — '처음 보는 친구'로 진행 가능
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     try {
@@ -75,30 +108,55 @@ export default function LobbyPage() {
   }
   function pickTeamKind(t: TeamKind) {
     setTeamKind(t);
-    setStep(t === 'team' ? 'roster' : 'topic');
-  }
-  function rosterNext() {
-    setStep('topic');
+    setLeader({ kind: 'empty' });
+    setMembers(t === 'team' ? [{ kind: 'empty' }] : []);
+    setStep('who');
   }
   function back() {
     if (step === 'focus') setStep('mode');
     else if (step === 'team') setStep(mode === 'focused' ? 'focus' : 'mode');
-    else if (step === 'roster') setStep('team');
-    else if (step === 'topic') setStep(teamKind === 'team' ? 'roster' : 'team');
+    else if (step === 'who') setStep('team');
   }
   function resetWizard() {
     setStep('mode');
     setMode('full');
     setFocusPart(null);
     setTeamKind('solo');
-    setTeamMembers(['']);
+    setLeader({ kind: 'empty' });
+    setMembers([]);
+    setTopic('');
   }
+
+  // 슬롯 값 추출 (api 전송용)
+  function extractName(slot: PersonSlot): string {
+    if (slot.kind === 'existing') return slot.displayName;
+    if (slot.kind === 'new') return slot.name.trim();
+    return '';
+  }
+  function extractGrade(slot: PersonSlot, fallback: number): number {
+    if (slot.kind === 'existing') return slot.grade;
+    if (slot.kind === 'new') return slot.grade;
+    return fallback;
+  }
+
+  // 시작하기 — 모든 필수 입력 채워졌는지 검증
+  const leaderName = extractName(leader);
+  const leaderGrade = extractGrade(leader, 5);
+  const memberNames = members.map((m) => extractName(m)).filter((n) => n.length > 0);
+  const canStart =
+    leaderName.length > 0 &&
+    topic.trim().length > 0 &&
+    (teamKind === 'solo' || memberNames.length > 0);
 
   async function handleStart(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!personaName.trim() || !topic.trim()) {
-      setError('별명이랑 주제를 같이 적어줘.');
+    if (!canStart) {
+      setError(
+        teamKind === 'team'
+          ? '팀장과 팀원 모두 선택하고 주제를 적어줘.'
+          : '너 누구야? 주제도 같이 적어줘.'
+      );
       return;
     }
     setSubmitting(true);
@@ -107,23 +165,20 @@ export default function LobbyPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          personaName: personaName.trim(),
-          grade,
+          personaName: leaderName,
+          grade: leaderGrade,
           topic: topic.trim(),
           mode,
           focusPart: mode === 'focused' ? focusPart : null,
           teamKind,
-          teamMembers:
-            teamKind === 'team'
-              ? teamMembers.map((n) => n.trim()).filter((n) => n.length > 0)
-              : undefined,
+          teamMembers: teamKind === 'team' ? memberNames : undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? '세션 생성 실패');
       rememberSession({
         id: data.id,
-        personaName: personaName.trim(),
+        personaName: leaderName,
         topic: topic.trim(),
         startedAt: new Date().toISOString(),
       });
@@ -168,14 +223,13 @@ export default function LobbyPage() {
     router.push(`/write/${id}`);
   }
 
-  // 단계 라벨 (현재 선택 요약)
   const wizardSummary = (() => {
     const parts: string[] = [];
     if (step !== 'mode') parts.push(mode === 'full' ? '전체 글쓰기' : '골라서 연습');
     if (mode === 'focused' && step !== 'focus' && step !== 'mode') {
       parts.push(focusPart === 'intro' ? '서론' : focusPart === 'body' ? '본론' : '결론');
     }
-    if (step === 'roster' || step === 'topic') {
+    if (step === 'who') {
       parts.push(teamKind === 'solo' ? '혼자' : '친구들이랑');
     }
     return parts;
@@ -196,17 +250,17 @@ export default function LobbyPage() {
           </p>
         </header>
 
-        {/* 새 글쓰기 wizard */}
         <section className="bg-white rounded-3xl shadow-md border-2 border-amber-100 p-6 mb-5 fade-in">
           <h2 className="font-display text-2xl text-stone-800 mb-1 flex items-center gap-2">
             ✏️ 새 글쓰기
           </h2>
-          {wizardSummary.length > 0 && (
+          {wizardSummary.length > 0 ? (
             <div className="text-xs text-amber-600 font-bold mb-4">
               {wizardSummary.join(' · ')}
             </div>
+          ) : (
+            <div className="mb-4" />
           )}
-          {wizardSummary.length === 0 && <div className="mb-4" />}
 
           {step === 'mode' && (
             <div>
@@ -295,103 +349,58 @@ export default function LobbyPage() {
             </div>
           )}
 
-          {step === 'roster' && (
-            <div>
-              <p className="text-sm font-bold text-stone-700">오늘 같이 쓸 친구</p>
-              <p className="text-xs text-stone-500 mb-3">
-                (너 자신은 다음 단계에서 적어. 여기엔 친구들 이름만)
-              </p>
-              <div className="space-y-2">
-                {teamMembers.map((name, i) => (
-                  <div key={i} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) => {
-                        const next = [...teamMembers];
-                        next[i] = e.target.value;
-                        setTeamMembers(next);
-                      }}
-                      placeholder={`친구 ${i + 1} 이름`}
-                      maxLength={20}
-                      className="flex-1 rounded-2xl border-2 border-stone-200 px-4 py-2.5 text-base focus:outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
-                    />
-                    {teamMembers.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTeamMembers(teamMembers.filter((_, j) => j !== i))
-                        }
-                        className="px-3 text-stone-400 hover:text-rose-500"
-                        aria-label="삭제"
-                      >
-                        ✕
-                      </button>
-                    )}
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setTeamMembers([...teamMembers, ''])}
-                  className="text-sm text-amber-600 font-bold hover:text-amber-700"
-                >
-                  + 친구 더 추가
-                </button>
-              </div>
-              <div className="mt-5 flex gap-2 items-center">
-                <button
-                  type="button"
-                  onClick={back}
-                  className="text-xs text-stone-500 hover:text-stone-700"
-                >
-                  ← 뒤로
-                </button>
-                <button
-                  type="button"
-                  onClick={rosterNext}
-                  className="ml-auto rounded-2xl bg-amber-500 hover:bg-amber-600 text-white px-6 py-2.5 font-bold text-sm shadow-md hover:scale-[1.02] transition"
-                >
-                  다음 →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {step === 'topic' && (
+          {step === 'who' && (
             <form onSubmit={handleStart} className="space-y-4">
-              <label className="block">
-                <span className="text-sm font-bold text-stone-700">별명</span>
-                <input
-                  type="text"
-                  value={personaName}
-                  onChange={(e) => setPersonaName(e.target.value)}
-                  placeholder="예: 지수"
-                  maxLength={20}
-                  spellCheck={false}
-                  autoCorrect="off"
-                  className="mt-1 w-full rounded-2xl border-2 border-stone-200 px-4 py-3 text-base focus:outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
-                />
-              </label>
-              <div>
-                <span className="text-sm font-bold text-stone-700">학년</span>
-                <div className="grid grid-cols-3 gap-2 mt-1">
-                  {[4, 5, 6].map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => setGrade(g as 4 | 5 | 6)}
-                      className={`py-3 rounded-2xl text-base font-bold border-2 transition ${
-                        grade === g
-                          ? 'bg-amber-400 border-amber-500 text-white shadow-md scale-[1.02]'
-                          : 'bg-white border-stone-200 text-stone-600 hover:border-amber-300'
-                      }`}
-                    >
-                      {g}학년
-                    </button>
+              {/* 팀장 (혹은 본인) */}
+              <PersonRow
+                label={teamKind === 'team' ? '팀장 (너)' : '너 누구야?'}
+                slot={leader}
+                onChange={setLeader}
+                activeMembers={activeMembers}
+                excludeMemberIds={members
+                  .filter((m): m is Extract<PersonSlot, { kind: 'existing' }> => m.kind === 'existing')
+                  .map((m) => m.memberId)}
+                showGradePicker={true}
+              />
+
+              {/* 팀원들 (team only) */}
+              {teamKind === 'team' && (
+                <>
+                  {members.map((m, idx) => (
+                    <PersonRow
+                      key={idx}
+                      label={`팀원 ${idx + 1}`}
+                      slot={m}
+                      onChange={(next) =>
+                        setMembers((prev) => prev.map((p, i) => (i === idx ? next : p)))
+                      }
+                      onRemove={() =>
+                        setMembers((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      activeMembers={activeMembers}
+                      excludeMemberIds={[
+                        ...(leader.kind === 'existing' ? [leader.memberId] : []),
+                        ...members
+                          .filter((s, i): s is Extract<PersonSlot, { kind: 'existing' }> =>
+                            i !== idx && s.kind === 'existing'
+                          )
+                          .map((s) => s.memberId),
+                      ]}
+                      showGradePicker={false}
+                      defaultGrade={leaderGrade}
+                    />
                   ))}
-                </div>
-              </div>
-              <label className="block">
+                  <button
+                    type="button"
+                    onClick={() => setMembers((prev) => [...prev, { kind: 'empty' }])}
+                    className="text-sm text-amber-600 font-bold hover:text-amber-700"
+                  >
+                    + 팀원 더 추가
+                  </button>
+                </>
+              )}
+
+              <label className="block pt-2">
                 <span className="text-sm font-bold text-stone-700">글쓰기 주제</span>
                 <input
                   type="text"
@@ -404,7 +413,8 @@ export default function LobbyPage() {
                   className="mt-1 w-full rounded-2xl border-2 border-stone-200 px-4 py-3 text-base focus:outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
                 />
               </label>
-              <div className="flex gap-2 items-center">
+
+              <div className="flex gap-2 items-center pt-2">
                 <button
                   type="button"
                   onClick={back}
@@ -421,7 +431,7 @@ export default function LobbyPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !canStart}
                   className="ml-auto rounded-2xl bg-amber-500 hover:bg-amber-600 disabled:bg-stone-300 text-white font-bold px-6 py-3 text-base shadow-lg hover:shadow-xl transition hover:scale-[1.02]"
                 >
                   {submitting ? '시작 중...' : '🚀 시작하기'}
@@ -431,7 +441,7 @@ export default function LobbyPage() {
           )}
         </section>
 
-        {/* 이어서 쓰기 — 기존 그대로 */}
+        {/* 이어서 쓰기 */}
         <section className="bg-white rounded-3xl shadow-md border-2 border-sky-100 p-6 mb-5 fade-in">
           <h2 className="font-display text-2xl text-stone-800 mb-2 flex items-center gap-2">
             📂 이어서 쓰기
@@ -490,7 +500,6 @@ export default function LobbyPage() {
         </footer>
       </div>
 
-      {/* 이어쓰기 모달 — 기존 그대로 */}
       {resumeModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4 fade-in">
           <button
@@ -546,5 +555,125 @@ export default function LobbyPage() {
         </div>
       )}
     </main>
+  );
+}
+
+// ─── 사람 선택 컴포넌트 (팀장/팀원/혼자 공용) ───
+function PersonRow({
+  label,
+  slot,
+  onChange,
+  onRemove,
+  activeMembers,
+  excludeMemberIds,
+  showGradePicker,
+  defaultGrade = 5,
+}: {
+  label: string;
+  slot: PersonSlot;
+  onChange: (next: PersonSlot) => void;
+  onRemove?: () => void;
+  activeMembers: ActiveMember[];
+  excludeMemberIds: string[];
+  showGradePicker: boolean;
+  defaultGrade?: number;
+}) {
+  // 드롭다운 표시용 옵션
+  const available = activeMembers.filter((m) => !excludeMemberIds.includes(m.memberId));
+
+  function handleSelectChange(value: string) {
+    if (value === '') {
+      onChange({ kind: 'empty' });
+    } else if (value === '__new__') {
+      onChange({ kind: 'new', name: '', grade: defaultGrade });
+    } else {
+      const m = activeMembers.find((mm) => mm.memberId === value);
+      if (m) {
+        onChange({
+          kind: 'existing',
+          memberId: m.memberId,
+          displayName: m.displayName,
+          grade: m.grade,
+        });
+      }
+    }
+  }
+
+  const selectedValue =
+    slot.kind === 'existing'
+      ? slot.memberId
+      : slot.kind === 'new'
+        ? '__new__'
+        : '';
+
+  return (
+    <div className="rounded-2xl border-2 border-stone-200 bg-stone-50 p-3">
+      <div className="flex items-center gap-2 mb-2">
+        <span className="text-sm font-bold text-stone-700">{label}</span>
+        {onRemove && (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="ml-auto text-xs text-stone-400 hover:text-rose-600"
+            aria-label="삭제"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+      <select
+        value={selectedValue}
+        onChange={(e) => handleSelectChange(e.target.value)}
+        className="w-full rounded-xl border-2 border-stone-200 bg-white px-3 py-2.5 text-base focus:outline-none focus:border-amber-400"
+      >
+        <option value="">— 학생 골라줘 —</option>
+        {available.map((m) => (
+          <option key={m.memberId} value={m.memberId}>
+            {m.realName}
+            {m.nickname && m.nickname !== m.realName ? ` (${m.nickname})` : ''} ·{' '}
+            {m.grade}학년
+          </option>
+        ))}
+        <option value="__new__">✏️ 처음 보는 친구</option>
+      </select>
+
+      {slot.kind === 'new' && (
+        <div className="mt-3 space-y-2 rounded-xl bg-white border border-stone-200 p-3">
+          <input
+            type="text"
+            value={slot.name}
+            onChange={(e) => onChange({ ...slot, name: e.target.value })}
+            placeholder="이름 또는 별명"
+            maxLength={20}
+            className="w-full rounded-xl border-2 border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+            autoFocus
+          />
+          {showGradePicker && (
+            <div className="grid grid-cols-3 gap-2">
+              {[4, 5, 6].map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => onChange({ ...slot, grade: g })}
+                  className={`py-2 rounded-xl text-sm font-bold border-2 transition ${
+                    slot.grade === g
+                      ? 'bg-amber-400 border-amber-500 text-white shadow-sm'
+                      : 'bg-white border-stone-200 text-stone-600 hover:border-amber-300'
+                  }`}
+                >
+                  {g}학년
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {slot.kind === 'existing' && (
+        <div className="mt-2 text-xs text-stone-500">
+          ✓ {slot.displayName} · {slot.grade}학년
+        </div>
+      )}
+    </div>
   );
 }
