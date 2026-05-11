@@ -1,63 +1,138 @@
 import { NextResponse } from 'next/server';
-import {
-  getSession,
-  getAllDrafts,
-  getAllTurns,
-  getAllCalibrations,
-  getClosure,
-} from '@/lib/queries';
 import { db } from '@/lib/db';
+import {
+  getWorkSession,
+  listSlots,
+  listClosures,
+} from '@/lib/queries_v3';
+import { getSessionOwner } from '@/lib/v3_helpers';
 
-// GET /api/sessions/[id]/export — 세션 전체를 단일 JSON으로 내보냄
+// GET /api/sessions/[id]/export — v3.0 JSON 형식으로 세션 전체 export
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await getSession(id);
+  const session = await getWorkSession(id);
   if (!session) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
 
-  const [drafts, turns, calibrations, closure] = await Promise.all([
-    getAllDrafts(id),
-    getAllTurns(id),
-    getAllCalibrations(id),
-    getClosure(id),
-  ]);
+  const slots = await listSlots(id);
+  const closures = await listClosures(id);
 
-  // phase_paragraph_commits도 함께
-  const commitsResult = await db.execute({
-    sql: 'SELECT * FROM phase_paragraph_commits WHERE session_id = ?',
-    args: [id],
-  });
+  // owner persona
+  const ownerMemberId = await getSessionOwner(id);
+  let ownerPersona: string | null = null;
+  let ownerGrade: number | null = null;
+  if (ownerMemberId) {
+    const r = await db.execute({
+      sql: 'SELECT nickname, real_name, grade FROM members WHERE member_id = ?',
+      args: [ownerMemberId],
+    });
+    const m = r.rows[0] as unknown as
+      | { nickname: string | null; real_name: string; grade: number }
+      | undefined;
+    if (m) {
+      ownerPersona = m.nickname ?? m.real_name;
+      ownerGrade = m.grade;
+    }
+  }
+
+  // drafts + turns 슬롯별 일괄 조회
+  const slotIds = slots.map((s) => s.id);
+  const placeholders = slotIds.length ? slotIds.map(() => '?').join(',') : 'NULL';
+  const draftsR = slotIds.length
+    ? await db.execute({
+        sql: `SELECT * FROM draft WHERE slot_id IN (${placeholders}) ORDER BY id`,
+        args: slotIds,
+      })
+    : { rows: [] as Array<Record<string, unknown>> };
+  const turnsR = slotIds.length
+    ? await db.execute({
+        sql: `SELECT * FROM turn WHERE slot_id IN (${placeholders}) ORDER BY idx_in_session`,
+        args: slotIds,
+      })
+    : { rows: [] as Array<Record<string, unknown>> };
+
+  // slot id → ref
+  const slotRefById = new Map(
+    slots.map((s) => [s.id, { phase: s.phase, paragraph_idx: s.paragraph_idx }])
+  );
+
+  // member_id → persona_name (closure scope=team_per_member 가공용)
+  const memberPersonaCache = new Map<string, string>();
+  if (ownerMemberId && ownerPersona) memberPersonaCache.set(ownerMemberId, ownerPersona);
 
   const payload = {
-    schema_version: '2.0',
+    schema_version: '3.0',
     exported_at: new Date().toISOString(),
-    session,
-    drafts,
-    turns,
-    calibrations: calibrations.map((c) => ({
-      ...c,
-      signals: JSON.parse(c.signals_json),
-      curriculum_signals: c.curriculum_signals_json
-        ? JSON.parse(c.curriculum_signals_json)
+    session: {
+      id: session.id,
+      mode: session.mode,
+      focus_part: session.focus_part,
+      team_kind: session.team_kind,
+      team_members: ownerPersona ? [ownerPersona] : [],
+      topic: session.topic,
+      title: session.title,
+      grade: ownerGrade,
+      started_at: session.started_at,
+      last_updated: session.last_updated,
+      status: session.status,
+      current_phase: session.current_phase,
+    },
+    slots: slots.map((s) => ({
+      phase: s.phase,
+      paragraph_idx: s.paragraph_idx,
+      owner_persona_name: s.owner_member_id
+        ? memberPersonaCache.get(s.owner_member_id) ?? null
         : null,
+      timer_started_at: s.timer_started_at,
+      time_used_sec: s.time_used_sec,
+      overrun_sec: s.overrun_sec,
+      status: s.status,
+      committed_at: s.committed_at,
     })),
-    phase_commits: commitsResult.rows,
-    closure: closure
-      ? {
-          ...closure,
-          rationale: JSON.parse(closure.rationale_json),
-        }
-      : null,
+    drafts: draftsR.rows.map((d) => ({
+      id: d.id,
+      slot_ref: slotRefById.get(Number(d.slot_id)),
+      content: d.content,
+      content_hash: d.content_hash,
+      source: d.source,
+      preceding_turn_id: d.preceding_turn_id,
+      timestamp: d.timestamp,
+    })),
+    turns: turnsR.rows.map((t) => ({
+      id: t.id,
+      slot_ref: slotRefById.get(Number(t.slot_id)),
+      idx_in_session: t.idx_in_session,
+      role: t.role,
+      content: t.content,
+      triggered_by: t.triggered_by,
+      help_domain: t.help_domain,
+      related_draft_id: t.related_draft_id,
+      tone: t.tone,
+      domain: t.domain,
+      signals_json: t.signals_json,
+      curriculum_signals_json: t.curriculum_signals_json,
+      weakest_violation_label: t.weakest_violation_label,
+      timestamp: t.timestamp,
+    })),
+    closures: closures.map((c) => ({
+      scope: c.scope,
+      member_persona_name: c.member_id
+        ? memberPersonaCache.get(c.member_id) ?? null
+        : null,
+      closure_type: c.closure_type,
+      persuasion_pct: c.persuasion_pct,
+      agent_message: c.agent_message,
+      rationale: JSON.parse(c.rationale_json),
+      created_at: c.created_at,
+    })),
   };
 
-  // 한글 파일명 — RFC 5987 (filename* with UTF-8 encoding) + ASCII fallback
-  const personaSafe = session.persona_name.replace(/[^a-zA-Z0-9_-]/g, '');
-  const asciiName = `session_${id}${personaSafe ? `_${personaSafe}` : ''}.json`;
-  const utf8Name = `세션_${id}_${session.persona_name}.json`;
+  const asciiName = `session_${id}.json`;
+  const utf8Name = `세션_${id}_${ownerPersona ?? ''}.json`;
   const encoded = encodeURIComponent(utf8Name);
 
   return new NextResponse(JSON.stringify(payload, null, 2), {
