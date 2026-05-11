@@ -432,7 +432,7 @@ export default function LobbyPage() {
           </div>
         )}
 
-        {/* 이어서 쓰기 — 하단 작게 (잘 안 보이게) */}
+        {/* 이어서 쓰기 — 하단 (읽기 쉬운 텍스트 버튼) */}
         <div className="text-center mt-8">
           <button
             type="button"
@@ -441,9 +441,9 @@ export default function LobbyPage() {
               setResumeId('');
               setResumeModalOpen(true);
             }}
-            className="text-xs text-stone-400 hover:text-sky-600 underline underline-offset-4 transition"
+            className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-sky-200 bg-white hover:bg-sky-50 hover:border-sky-400 text-sky-700 font-bold text-base px-5 py-2.5 transition"
           >
-            이전 글 이어서 쓰기
+            📂 이전 글 이어서 쓰기
           </button>
         </div>
 
