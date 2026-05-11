@@ -23,6 +23,7 @@ import BodyParagraphList, {
 import WinGauge from '@/components/WinGauge';
 import PrecedingContext from '@/components/PrecedingContext';
 import DictionaryFloater from '@/components/DictionaryFloater';
+import SlotTimer from '@/components/SlotTimer';
 
 const API_KEY_STORAGE = 'annoying-classmate:api-key';
 const TUTORIAL_SHOWN_KEY = 'annoying-classmate:tutorial-shown';
@@ -701,15 +702,22 @@ export default function WritePage({
         {/* 좌측 — 글쓰기 영역 */}
         <section className="bg-white rounded-3xl border-2 border-amber-100 shadow-sm flex flex-col fade-in">
           <div className="px-6 py-4 border-b-2 border-amber-50">
-            <div className="flex items-baseline justify-between">
+            <div className="flex items-baseline justify-between gap-3 flex-wrap">
               <h2 className="font-display text-2xl text-amber-700">
                 ✏️ {PHASE_LABEL[phase]}{' '}
                 {phase === 'body' && `(${bodyParagraphs.length}문단)`}{' '}
                 쓰기
               </h2>
-              <span className="text-xs text-stone-400 font-bold">
-                {getCurrentText().length}자
-              </span>
+              <div className="flex items-center gap-2">
+                <SlotTimer
+                  sessionId={sessionId}
+                  phase={phase}
+                  paragraphIdx={currentParagraphIdx}
+                />
+                <span className="text-xs text-stone-400 font-bold">
+                  {getCurrentText().length}자
+                </span>
+              </div>
             </div>
             <p className="text-sm text-stone-600 mt-1 leading-relaxed">
               {PHASE_HINT[phase]}
