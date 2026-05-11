@@ -37,6 +37,9 @@ const DROP_TRIGGERS = ['trg_slot_owner_immutable'];
 
 console.log(`\n⚠️  Migrating to v3 on:\n   ${url}\n`);
 
+// FK 끄고 DROP — v2 cross-FK 때문에 켜진 상태로는 일부 DROP이 실패
+await db.execute('PRAGMA foreign_keys = OFF');
+
 for (const trg of DROP_TRIGGERS) {
   try {
     await db.execute(`DROP TRIGGER IF EXISTS ${trg}`);
@@ -54,6 +57,8 @@ for (const t of DROP_TABLES) {
     console.warn(`   ⚠ DROP ${t}: ${e.message}`);
   }
 }
+
+await db.execute('PRAGMA foreign_keys = ON');
 
 // SQL 파서 — BEGIN...END 블록 안의 세미콜론 무시
 function splitSqlStatements(sql) {
