@@ -2,27 +2,37 @@ import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { db, now } from '@/lib/db';
 import {
-  getSession,
-  getLatestDraftParagraph,
-  touchSession,
-} from '@/lib/queries';
-import type { CommitRequestInput, Phase } from '@/lib/types';
+  getWorkSession,
+  findOrCreateSlot,
+  getLatestDraftAtCoord,
+  insertDraft,
+  commitSlot,
+  updateWorkSessionTitle,
+  touchWorkSession,
+} from '@/lib/queries_v3';
+import { getSessionOwner } from '@/lib/v3_helpers';
+import type { V3SlotPhase } from '@/lib/types_v3';
 
-const PHASE_ORDER: Exclude<Phase, 'done'>[] = ['intro', 'body', 'conclusion', 'title'];
+const PHASE_ORDER: V3SlotPhase[] = ['intro', 'body', 'conclusion', 'title'];
+
+interface CommitRequestInput {
+  phase: V3SlotPhase;
+  paragraphIdx?: number | null;
+  bodyParagraphCount?: number;
+}
 
 function hashContent(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
 
-// POST /api/sessions/[id]/commit
-// v2: paragraph_idx 단위 commit
-// 본론은 i문단 commit 후 → 다음 i+1문단 (또는 마지막 문단이면 결론으로)
+// POST /api/sessions/[id]/commit — v3
+// (v2 contract 보존: paragraphIdx null=본론 전체 commit)
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await getSession(id);
+  const session = await getWorkSession(id);
   if (!session) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
@@ -35,39 +45,33 @@ export async function POST(
   }
 
   const phase = body.phase;
-  if (!PHASE_ORDER.includes(phase as Exclude<Phase, 'done'>)) {
+  if (!PHASE_ORDER.includes(phase)) {
     return NextResponse.json({ error: 'Invalid phase' }, { status: 400 });
   }
 
-  // body 페이즈에서 paragraphIdx 없으면 → 모든 paragraph 한 번에 commit
   const isBodyAllCommit =
     phase === 'body' && (body.paragraphIdx === null || body.paragraphIdx === undefined);
+  const owner = await getSessionOwner(id);
 
   let lastCommittedDraftId = 0;
   let paragraphIdx = Number(body.paragraphIdx ?? 0);
 
   if (isBodyAllCommit) {
-    // 본론: 최소 1문단 commit 가능. 빈 문단은 건너뛴다.
-    // 정석 3문단 미만이면 committedCount로 페널티(다른 모듈에서 적용).
     const totalBody = body.bodyParagraphCount ?? 3;
     let committedCount = 0;
     for (let i = 0; i < totalBody; i++) {
-      const latest = await getLatestDraftParagraph(id, phase as Exclude<Phase, 'done'>, i);
-      if (!latest?.content?.trim()) continue; // 빈 문단 skip
-      const committedResult = await db.execute({
-        sql: `INSERT INTO draft_revisions
-                (session_id, phase, paragraph_idx, content, content_hash, source, preceding_turn_id, timestamp)
-              VALUES (?, ?, ?, ?, ?, 'committed', NULL, ?)`,
-        args: [id, phase, i, latest.content, hashContent(latest.content), now()],
-      });
-      const cid = Number(committedResult.lastInsertRowid);
-      await db.execute({
-        sql: `INSERT OR REPLACE INTO phase_paragraph_commits
-                (session_id, phase, paragraph_idx, committed_draft_id, committed_at)
-              VALUES (?, ?, ?, ?, ?)`,
-        args: [id, phase, i, cid, now()],
-      });
-      lastCommittedDraftId = cid;
+      const latest = await getLatestDraftAtCoord(id, 'body', i);
+      if (!latest?.content?.trim()) continue;
+      const slot = await findOrCreateSlot(id, 'body', i, owner);
+      const committedDraft = await insertDraft(
+        slot.id,
+        latest.content,
+        hashContent(latest.content),
+        'committed',
+        null
+      );
+      await commitSlot(slot.id, committedDraft.id);
+      lastCommittedDraftId = committedDraft.id;
       paragraphIdx = i;
       committedCount += 1;
     }
@@ -81,44 +85,32 @@ export async function POST(
     if (!Number.isInteger(paragraphIdx) || paragraphIdx < 0 || paragraphIdx > 4) {
       return NextResponse.json({ error: 'Invalid paragraphIdx (0~4)' }, { status: 400 });
     }
-
-    const latest = await getLatestDraftParagraph(
-      id,
-      phase as Exclude<Phase, 'done'>,
-      paragraphIdx
-    );
+    const latest = await getLatestDraftAtCoord(id, phase, paragraphIdx);
     if (!latest || !latest.content.trim()) {
       return NextResponse.json(
         { error: '확정할 글이 비어있어요. 먼저 작성해 주세요.' },
         { status: 400 }
       );
     }
+    const slot = await findOrCreateSlot(id, phase, paragraphIdx, owner);
+    const committedDraft = await insertDraft(
+      slot.id,
+      latest.content,
+      hashContent(latest.content),
+      'committed',
+      null
+    );
+    await commitSlot(slot.id, committedDraft.id);
+    lastCommittedDraftId = committedDraft.id;
 
-    const committedResult = await db.execute({
-      sql: `INSERT INTO draft_revisions
-              (session_id, phase, paragraph_idx, content, content_hash, source, preceding_turn_id, timestamp)
-            VALUES (?, ?, ?, ?, ?, 'committed', NULL, ?)`,
-      args: [
-        id,
-        phase,
-        paragraphIdx,
-        latest.content,
-        hashContent(latest.content),
-        now(),
-      ],
-    });
-    lastCommittedDraftId = Number(committedResult.lastInsertRowid);
-
-    await db.execute({
-      sql: `INSERT OR REPLACE INTO phase_paragraph_commits
-              (session_id, phase, paragraph_idx, committed_draft_id, committed_at)
-            VALUES (?, ?, ?, ?, ?)`,
-      args: [id, phase, paragraphIdx, lastCommittedDraftId, now()],
-    });
+    // title commit이면 work_session.title 갱신
+    if (phase === 'title') {
+      await updateWorkSessionTitle(id, latest.content);
+    }
   }
 
-  // 3. 다음 phase/paragraph 결정
-  let nextPhase: Phase = phase;
+  // 다음 phase 결정 (v2 동작 보존)
+  let nextPhase: V3SlotPhase | 'done' = phase;
   let nextParagraphIdx: number = paragraphIdx;
 
   if (phase === 'intro') {
@@ -126,7 +118,6 @@ export async function POST(
     nextParagraphIdx = 0;
   } else if (phase === 'body') {
     if (isBodyAllCommit) {
-      // 본론 전체 commit → 결론으로
       nextPhase = 'conclusion';
       nextParagraphIdx = 0;
     } else {
@@ -147,22 +138,12 @@ export async function POST(
     nextParagraphIdx = 0;
   }
 
-  // 4. session.current_phase 갱신 (+ title commit이면 sessions.title도 갱신)
-  if (phase === 'title') {
-    // title commit: sessions.title도 함께 update (latestContent 사용)
-    const titleLatest = await getLatestDraftParagraph(id, 'title', 0);
-    await db.execute({
-      sql: 'UPDATE sessions SET current_phase = ?, title = ?, last_updated = ? WHERE id = ?',
-      args: [nextPhase, titleLatest?.content ?? null, now(), id],
-    });
-  } else {
-    await db.execute({
-      sql: 'UPDATE sessions SET current_phase = ?, last_updated = ? WHERE id = ?',
-      args: [nextPhase, now(), id],
-    });
-  }
-
-  await touchSession(id);
+  // work_session.current_phase 갱신
+  await db.execute({
+    sql: 'UPDATE work_session SET current_phase = ?, last_updated = ? WHERE id = ?',
+    args: [nextPhase, now(), id],
+  });
+  await touchWorkSession(id);
 
   return NextResponse.json({
     committedDraftId: lastCommittedDraftId,
