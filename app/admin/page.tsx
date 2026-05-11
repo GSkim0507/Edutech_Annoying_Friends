@@ -75,6 +75,12 @@ export default function AdminDashboard() {
               📥 JSON 임포트
             </Link>
             <Link
+              href="/admin/danger"
+              className="text-xs px-3 py-1.5 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold"
+            >
+              ⚠ Danger Zone
+            </Link>
+            <Link
               href="/"
               className="text-xs px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
             >
