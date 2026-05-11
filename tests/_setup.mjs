@@ -24,15 +24,37 @@ export async function createTestDb() {
     .split('\n')
     .filter((l) => !l.trim().startsWith('--'))
     .join('\n');
-  const stmts = cleaned
-    .split(';')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  const stmts = splitSqlStatements(cleaned);
 
   for (const s of stmts) {
     await db.execute(s);
   }
   return db;
+}
+
+/**
+ * SQL을 문장 단위로 쪼갠다. BEGIN...END 블록 안의 세미콜론은 무시 (TRIGGER 호환).
+ */
+export function splitSqlStatements(sql) {
+  const stmts = [];
+  let buf = '';
+  let depth = 0;
+  const lines = sql.split('\n');
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/\bBEGIN\b/i.test(trimmed)) depth++;
+    if (/\bEND\b/i.test(trimmed)) depth--;
+    buf += line + '\n';
+    if (depth === 0 && buf.trimEnd().endsWith(';')) {
+      const s = buf.trim().replace(/;$/, '').trim();
+      if (s.length > 0) stmts.push(s);
+      buf = '';
+    }
+  }
+  // 남은 buffer (세미콜론 없이 끝난 경우)
+  const tail = buf.trim();
+  if (tail.length > 0) stmts.push(tail);
+  return stmts;
 }
 
 /**
