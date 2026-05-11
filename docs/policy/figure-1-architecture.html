@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Fig. 1. The Annoying Friend — System Architecture</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+  html, body { margin: 0; padding: 0; background: #fff; font-family: 'Inter', -apple-system, sans-serif; }
+  .stage {
+    width: 1200px; height: 600px; margin: 24px auto; position: relative;
+    background-color: #fafafa;
+    background-image: radial-gradient(circle, #d4d4d4 1px, transparent 1px);
+    background-size: 16px 16px;
+    border-radius: 12px;
+  }
+  svg { display: block; width: 100%; height: 100%; }
+  .caption {
+    width: 1200px; margin: 8px auto 24px; text-align: center;
+    font-size: 14px; color: #444;
+  }
+  .caption b { color: #111; }
+</style>
+</head>
+<body>
+<div class="stage">
+<svg viewBox="0 0 1200 600" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <marker id="arrDashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#888"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6B5BD6"/>
+    </marker>
+  </defs>
+
+  <!-- Container -->
+  <rect x="170" y="80" width="860" height="220" rx="14" ry="14"
+        fill="white" stroke="#6B5BD6" stroke-width="3"/>
+  <text x="195" y="110" font-size="20" font-weight="700" fill="#111">Back End</text>
+
+  <!-- Box 1: Calibrator -->
+  <rect x="200" y="140" width="220" height="140" rx="10" ry="10"
+        fill="white" stroke="#222" stroke-width="2"/>
+  <text x="310" y="172" text-anchor="middle" font-size="17" font-weight="700" fill="#111">Calibrator</text>
+  <text x="310" y="208" text-anchor="middle" font-size="13" fill="#444">behavior signals</text>
+  <text x="310" y="230" text-anchor="middle" font-size="13" fill="#444">5 rubric scores</text>
+  <text x="310" y="252" text-anchor="middle" font-size="13" fill="#444">18 norm signals</text>
+
+  <!-- Box 2: tone × domain matrix -->
+  <rect x="470" y="140" width="200" height="140" rx="10" ry="10"
+        fill="white" stroke="#222" stroke-width="2"/>
+  <text x="570" y="172" text-anchor="middle" font-size="17" font-weight="700" fill="#111">tone × domain</text>
+  <g transform="translate(490, 188)">
+    <rect x="0"   y="0"  width="80" height="38" fill="#FEF3C7" stroke="#92400E" stroke-width="1"/>
+    <text x="40"  y="22" text-anchor="middle" font-size="11" font-weight="600" fill="#92400E">annoy · idea</text>
+    <rect x="80"  y="0"  width="80" height="38" fill="#FECACA" stroke="#9F1239" stroke-width="1"/>
+    <text x="120" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="#9F1239">annoy · write</text>
+    <rect x="0"   y="38" width="80" height="38" fill="#E0F2FE" stroke="#075985" stroke-width="1"/>
+    <text x="40"  y="60" text-anchor="middle" font-size="11" font-weight="600" fill="#075985">less · idea</text>
+    <rect x="80"  y="38" width="80" height="38" fill="#DCFCE7" stroke="#166534" stroke-width="1"/>
+    <text x="120" y="60" text-anchor="middle" font-size="11" font-weight="600" fill="#166534">less · write</text>
+  </g>
+
+  <!-- Box 3: Persona + Claude -->
+  <rect x="720" y="140" width="280" height="140" rx="10" ry="10"
+        fill="white" stroke="#222" stroke-width="2"/>
+  <text x="860" y="172" text-anchor="middle" font-size="17" font-weight="700" fill="#111">Persona Prompt</text>
+  <text x="860" y="194" text-anchor="middle" font-size="13" fill="#666">+ Claude (Sonnet 4.6)</text>
+  <line x1="740" y1="208" x2="980" y2="208" stroke="#eee" stroke-width="1"/>
+  <text x="860" y="232" text-anchor="middle" font-size="12" fill="#444">question-first scaffolding</text>
+  <text x="860" y="252" text-anchor="middle" font-size="12" fill="#444">no direct answers</text>
+
+  <!-- inner arrows -->
+  <line x1="420" y1="210" x2="470" y2="210" stroke="#222" stroke-width="2.5" marker-end="url(#arr)"/>
+  <line x1="670" y1="210" x2="720" y2="210" stroke="#222" stroke-width="2.5" marker-end="url(#arr)"/>
+
+  <!-- Input -->
+  <text x="40" y="200" font-size="14" font-weight="700" fill="#111">Student Draft</text>
+  <text x="40" y="220" font-size="11" fill="#666">per-phase commit</text>
+  <line x1="155" y1="210" x2="200" y2="210" stroke="#222" stroke-width="2.5" marker-end="url(#arr)"/>
+
+  <!-- Outputs -->
+  <line x1="1000" y1="190" x2="1075" y2="190" stroke="#222" stroke-width="2.5" marker-end="url(#arr)"/>
+  <text x="1080" y="183" font-size="14" font-weight="700" fill="#111">Friend Reply</text>
+  <text x="1080" y="200" font-size="11" fill="#666">probe / challenge</text>
+
+  <line x1="1000" y1="240" x2="1075" y2="240" stroke="#9F1239" stroke-width="2.5" marker-end="url(#arr)"/>
+  <text x="1080" y="234" font-size="14" font-weight="700" fill="#9F1239">Closure</text>
+  <text x="1080" y="251" font-size="11" fill="#666">3 axes + N%</text>
+
+  <!-- Phase loop — routed cleanly around the container (no overlap) -->
+  <path d="M 1075 195
+           C 1170 195 1170 40 1075 40
+           L 245 40
+           C 150 40 150 40 150 200
+           L 198 200"
+        stroke="#6B5BD6" stroke-width="2" stroke-dasharray="3 4" fill="none" marker-end="url(#arrPurple)"/>
+  <text x="600" y="32" text-anchor="middle" font-size="12" font-weight="600" fill="#6B5BD6" font-style="italic">phase loop ×4</text>
+
+  <!-- DBs -->
+  <rect x="220" y="380" width="320" height="160" rx="10" ry="10"
+        fill="white" stroke="#222" stroke-width="2"/>
+  <text x="380" y="425" text-anchor="middle" font-size="20" font-weight="700" fill="#111">DB</text>
+  <line x1="240" y1="450" x2="520" y2="450" stroke="#eee" stroke-width="1"/>
+  <text x="380" y="478" text-anchor="middle" font-size="13" fill="#444">drafts · turns · calibrations · closures</text>
+
+  <rect x="660" y="380" width="320" height="160" rx="10" ry="10"
+        fill="white" stroke="#222" stroke-width="2"/>
+  <text x="820" y="415" text-anchor="middle" font-size="18" font-weight="700" fill="#111">Curriculum Pack</text>
+  <text x="820" y="438" text-anchor="middle" font-size="12" fill="#666">rubric injected to prompt</text>
+  <line x1="680" y1="450" x2="960" y2="450" stroke="#eee" stroke-width="1"/>
+  <text x="820" y="478" text-anchor="middle" font-size="13" fill="#444">5 dimensions · 18 norms</text>
+
+  <!-- Dashed connections -->
+  <path d="M 380 380 C 380 350 320 320 310 280" stroke="#888" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arrDashed)"/>
+  <path d="M 820 380 C 820 350 860 320 860 280" stroke="#888" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arrDashed)"/>
+
+  <!-- Legend -->
+  <g transform="translate(220, 565)">
+    <line x1="0" y1="0" x2="32" y2="0" stroke="#222" stroke-width="2.5" marker-end="url(#arr)"/>
+    <text x="40" y="4" font-size="11" fill="#444">data flow</text>
+    <line x1="140" y1="0" x2="172" y2="0" stroke="#888" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrDashed)"/>
+    <text x="180" y="4" font-size="11" fill="#444">retrieve / inject</text>
+    <line x1="300" y1="0" x2="332" y2="0" stroke="#6B5BD6" stroke-width="2" stroke-dasharray="3 4" marker-end="url(#arrPurple)"/>
+    <text x="340" y="4" font-size="11" fill="#444">phase loop</text>
+  </g>
+</svg>
+</div>
+<div class="caption">
+  <b>Fig. 1.</b> System architecture. A student draft (per phase) is scored by the Calibrator,
+  mapped onto the tone × domain plane, and rendered as a friend utterance through the persona-prompted Claude.
+  After the final phase a separate Closure produces a 3-axis assessment with a persuasion percentage.
+</div>
+</body>
+</html>

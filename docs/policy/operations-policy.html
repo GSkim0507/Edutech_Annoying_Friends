@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Annoying Friend — 운영 정책서</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Noto+Serif+KR:wght@500;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f3ee;
+    --paper: #ffffff;
+    --ink: #1a1a1a;
+    --ink-soft: #4a4a4a;
+    --ink-faint: #888;
+    --rule: #d4cfc4;
+    --rule-soft: #e8e3d8;
+    --accent: #8b1a1a;
+    --accent-soft: #f3e9e9;
+    --highlight: #fff8d6;
+    --code-bg: #f4f1ea;
+    --warning: #b85c00;
+    --shadow: 0 1px 3px rgba(0,0,0,0.04), 0 0 0 1px rgba(0,0,0,0.03);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+
+  body {
+    font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.7;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    max-width: 1320px;
+    margin: 0 auto;
+    min-height: 100vh;
+  }
+
+  /* === 좌측 목차 === */
+  .toc-panel {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    border-right: 1px solid var(--rule);
+    padding: 32px 20px 32px 28px;
+    background: var(--paper);
+    font-size: 13px;
+  }
+
+  .toc-panel::-webkit-scrollbar { width: 6px; }
+  .toc-panel::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 3px; }
+
+  .toc-title {
+    font-family: "Noto Serif KR", serif;
+    font-weight: 900;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .toc-doc-title {
+    font-family: "Noto Serif KR", serif;
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--ink);
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+
+  .toc-search {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 12px;
+    background: var(--bg);
+    color: var(--ink);
+    margin-bottom: 16px;
+  }
+  .toc-search:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: var(--paper);
+  }
+
+  .toc-list { list-style: none; }
+  .toc-list li { margin: 0; }
+
+  .toc-list a {
+    display: block;
+    padding: 5px 8px 5px 8px;
+    color: var(--ink-soft);
+    text-decoration: none;
+    border-left: 2px solid transparent;
+    transition: all 0.15s;
+    border-radius: 0 3px 3px 0;
+  }
+  .toc-list a:hover {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-left-color: var(--accent);
+  }
+  .toc-list a.active {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-left-color: var(--accent);
+    font-weight: 500;
+  }
+
+  .toc-art {
+    font-family: "Noto Serif KR", serif;
+    font-weight: 700;
+    font-size: 13px;
+    margin-top: 14px;
+  }
+  .toc-art:first-child { margin-top: 0; }
+
+  .toc-clause {
+    padding-left: 18px !important;
+    font-size: 12px;
+  }
+  .toc-clause .num {
+    color: var(--ink-faint);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    margin-right: 6px;
+  }
+
+  /* === 본문 === */
+  .doc-panel {
+    padding: 56px 64px 120px;
+    background: var(--paper);
+    max-width: none;
+  }
+
+  .doc-header {
+    text-align: center;
+    margin-bottom: 56px;
+    padding-bottom: 32px;
+    border-bottom: 3px double var(--ink);
+  }
+
+  .doc-header .stamp {
+    display: inline-block;
+    padding: 4px 14px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    font-weight: 700;
+    border-radius: 2px;
+    margin-bottom: 16px;
+  }
+
+  .doc-header h1 {
+    font-family: "Noto Serif KR", serif;
+    font-weight: 900;
+    font-size: 32px;
+    letter-spacing: -0.01em;
+    margin-bottom: 12px;
+  }
+
+  .doc-header .subtitle {
+    font-size: 13px;
+    color: var(--ink-faint);
+    font-family: "JetBrains Mono", monospace;
+    letter-spacing: 0.05em;
+  }
+
+  .preamble {
+    background: var(--bg);
+    border-left: 3px solid var(--accent);
+    padding: 20px 24px;
+    margin: 0 0 56px;
+    font-size: 14px;
+    color: var(--ink-soft);
+    line-height: 1.8;
+  }
+  .preamble p { margin: 0; }
+  .preamble p + p { margin-top: 8px; }
+
+  /* === 조 (Article / ##) === */
+  .article {
+    margin-bottom: 56px;
+    scroll-margin-top: 24px;
+  }
+
+  .article-header {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 12px 0 8px;
+    border-bottom: 2px solid var(--ink);
+    margin-bottom: 28px;
+  }
+
+  .article-num {
+    font-family: "Noto Serif KR", serif;
+    font-weight: 900;
+    font-size: 14px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 4px 10px;
+    border-radius: 2px;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .article-title {
+    font-family: "Noto Serif KR", serif;
+    font-weight: 700;
+    font-size: 24px;
+    letter-spacing: -0.01em;
+  }
+
+  /* === 항 (Clause / ###) === */
+  .clause {
+    margin-bottom: 32px;
+    padding-left: 0;
+    scroll-margin-top: 24px;
+  }
+
+  .clause-header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed var(--rule);
+  }
+
+  .clause-num {
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--paper);
+    border: 1px solid var(--accent);
+    padding: 2px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+    line-height: 1.4;
+  }
+
+  .clause-title {
+    font-family: "Noto Sans KR", sans-serif;
+    font-weight: 700;
+    font-size: 17px;
+    color: var(--ink);
+  }
+
+  .clause-body {
+    padding-left: 14px;
+  }
+
+  /* === 호 (단락 내용) === */
+  p {
+    margin: 0 0 12px;
+    color: var(--ink-soft);
+  }
+
+  .clause-body > ul,
+  .clause-body > ol {
+    margin: 8px 0 16px 4px;
+    padding-left: 24px;
+  }
+
+  ol {
+    counter-reset: item;
+    list-style: none;
+    padding-left: 0;
+  }
+  ol > li {
+    counter-increment: item;
+    position: relative;
+    padding-left: 32px;
+    margin-bottom: 8px;
+    color: var(--ink-soft);
+  }
+  ol > li::before {
+    content: counter(item);
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  ul {
+    list-style: none;
+  }
+  ul > li {
+    position: relative;
+    padding-left: 18px;
+    margin-bottom: 6px;
+    color: var(--ink-soft);
+  }
+  ul > li::before {
+    content: "·";
+    position: absolute;
+    left: 4px;
+    top: -3px;
+    font-size: 22px;
+    color: var(--accent);
+    font-weight: 900;
+  }
+
+  /* === 표 === */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 16px 0 24px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    background: var(--paper);
+  }
+
+  th, td {
+    text-align: left;
+    padding: 10px 14px;
+    vertical-align: top;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+
+  th {
+    background: var(--bg);
+    font-weight: 700;
+    color: var(--ink);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    border-bottom: 2px solid var(--rule);
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--highlight); }
+
+  td strong { color: var(--ink); font-weight: 700; }
+
+  /* === 코드 === */
+  code {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12.5px;
+    background: var(--code-bg);
+    padding: 1px 6px;
+    border-radius: 3px;
+    color: var(--accent);
+    border: 1px solid var(--rule-soft);
+  }
+
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--accent);
+    padding: 14px 18px;
+    border-radius: 4px;
+    overflow-x: auto;
+    margin: 12px 0 20px;
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+  pre code {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: var(--ink);
+    font-size: inherit;
+  }
+
+  hr {
+    border: none;
+    border-top: 1px solid var(--rule);
+    margin: 40px 0;
+  }
+
+  strong { color: var(--ink); font-weight: 700; }
+
+  /* === 변경 이력 === */
+  .changelog {
+    margin-top: 56px;
+    padding-top: 32px;
+    border-top: 3px double var(--ink);
+  }
+  .changelog .article-num { background: var(--bg); color: var(--ink-soft); border: 1px solid var(--rule); }
+  .changelog .article-num.changelog-stamp { color: var(--ink-soft); }
+
+  /* === 인쇄 === */
+  @media print {
+    .toc-panel { display: none; }
+    .layout { grid-template-columns: 1fr; }
+    .doc-panel { padding: 0; }
+    body { background: white; font-size: 11pt; }
+    .article { page-break-inside: avoid; }
+  }
+
+  /* === 반응형 === */
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc-panel {
+      position: relative;
+      height: auto;
+      max-height: 280px;
+      border-right: none;
+      border-bottom: 1px solid var(--rule);
+    }
+    .doc-panel { padding: 32px 24px 80px; }
+    .doc-header h1 { font-size: 24px; }
+    .article-title { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ===================== 좌측 목차 ===================== -->
+  <nav class="toc-panel">
+    <div class="toc-title">목차 · TOC</div>
+    <div class="toc-doc-title">The Annoying Friend<br>운영 정책서</div>
+    <input type="text" class="toc-search" id="tocSearch" placeholder="🔍 조항·항목 검색…">
+    <ul class="toc-list" id="tocList">
+      <li class="toc-art"><a href="#art-1">제1조 시스템 개요</a></li>
+
+      <li class="toc-art"><a href="#art-2">제2조 데이터 아키텍처</a></li>
+      <li class="toc-clause"><a href="#art-2-1"><span class="num">①</span>테이블</a></li>
+      <li class="toc-clause"><a href="#art-2-2"><span class="num">②</span>FK·삭제 정책</a></li>
+      <li class="toc-clause"><a href="#art-2-2a"><span class="num">②-A</span>schema 보강 필요</a></li>
+      <li class="toc-clause"><a href="#art-2-3"><span class="num">③</span>데이터 보존·익명화</a></li>
+
+      <li class="toc-art"><a href="#art-3">제3조 학습 플로우</a></li>
+      <li class="toc-clause"><a href="#art-3-1"><span class="num">①</span>페이즈</a></li>
+      <li class="toc-clause"><a href="#art-3-2"><span class="num">②</span>회귀</a></li>
+      <li class="toc-clause"><a href="#art-3-3"><span class="num">③</span>본론 정책</a></li>
+
+      <li class="toc-art"><a href="#art-4">제4조 평가 시스템</a></li>
+      <li class="toc-clause"><a href="#art-4-1"><span class="num">①</span>신호 분류 + severity</a></li>
+      <li class="toc-clause"><a href="#art-4-2"><span class="num">②</span>calibrate() 결정 로직</a></li>
+      <li class="toc-clause"><a href="#art-4-2a"><span class="num">②-A</span>LLM 호출 파라미터</a></li>
+      <li class="toc-clause"><a href="#art-4-3"><span class="num">③</span>게이지</a></li>
+
+      <li class="toc-art"><a href="#art-5">제5조 페르소나</a></li>
+      <li class="toc-clause"><a href="#art-5-1"><span class="num">①</span>기본 정체성</a></li>
+      <li class="toc-clause"><a href="#art-5-2"><span class="num">②</span>절대 금지</a></li>
+      <li class="toc-clause"><a href="#art-5-3"><span class="num">③</span>Tone × Domain 4매트릭스</a></li>
+      <li class="toc-clause"><a href="#art-5-4"><span class="num">④</span>Tone 시각화</a></li>
+
+      <li class="toc-art"><a href="#art-6">제6조 UX 정책</a></li>
+      <li class="toc-clause"><a href="#art-6-1"><span class="num">①</span>도움 vs 설득</a></li>
+      <li class="toc-clause"><a href="#art-6-2"><span class="num">②</span>readyForNext 권유</a></li>
+      <li class="toc-clause"><a href="#art-6-3"><span class="num">③</span>Perfectionism Brake</a></li>
+      <li class="toc-clause"><a href="#art-6-4"><span class="num">④</span>Revision 인식</a></li>
+      <li class="toc-clause"><a href="#art-6-5"><span class="num">⑤</span>Race Condition 방지</a></li>
+
+      <li class="toc-art"><a href="#art-7">제7조 Closure</a></li>
+      <li class="toc-clause"><a href="#art-7-1"><span class="num">①</span>3축 평가</a></li>
+      <li class="toc-clause"><a href="#art-7-2"><span class="num">②</span>Persuasion 훅</a></li>
+      <li class="toc-clause"><a href="#art-7-3"><span class="num">③</span>안정화</a></li>
+
+      <li class="toc-art"><a href="#art-8">제8조 운영 환경</a></li>
+      <li class="toc-clause"><a href="#art-8-1"><span class="num">①</span>인프라</a></li>
+      <li class="toc-clause"><a href="#art-8-2"><span class="num">②</span>환경 변수</a></li>
+      <li class="toc-clause"><a href="#art-8-3"><span class="num">③</span>비용·한도</a></li>
+      <li class="toc-clause"><a href="#art-8-4"><span class="num">④</span>배포 프로세스</a></li>
+
+      <li class="toc-art"><a href="#art-9">제9조 관리자·연구자 도구</a></li>
+      <li class="toc-clause"><a href="#art-9-1"><span class="num">①</span>관리자 페이지</a></li>
+      <li class="toc-clause"><a href="#art-9-2"><span class="num">②</span>데이터 export</a></li>
+      <li class="toc-clause"><a href="#art-9-3"><span class="num">③</span>Admin 세션 상세</a></li>
+
+      <li class="toc-art"><a href="#art-10">제10조 보안·개인정보</a></li>
+
+      <li class="toc-art"><a href="#art-11">제11조 알려진 제약·향후 개선</a></li>
+
+      <li class="toc-art"><a href="#art-12">제12조 API 계약</a></li>
+
+      <li class="toc-art"><a href="#changelog">부칙 · 변경 이력</a></li>
+    </ul>
+  </nav>
+
+  <!-- ===================== 본문 ===================== -->
+  <main class="doc-panel">
+
+    <header class="doc-header">
+      <div class="stamp">OPERATIONS POLICY</div>
+      <h1>The Annoying Friend — 운영 정책서</h1>
+      <div class="subtitle">EduTech_Classmates · 2026-05-10</div>
+    </header>
+
+    <section class="preamble">
+      <p>본 문서는 2026-05-10 시점에 구현된 시스템의 동작 기준과 운영 원칙을 기술한다.</p>
+      <p>목적은 (1) 신규 인계 시 의사결정 기준 제공, (2) 향후 변경 제안 시 비교 기준 제공, (3) 연구자·관리자가 데이터를 해석할 때 메타데이터 역할.</p>
+    </section>
+
+    <!-- ============ 제1조 ============ -->
+    <article class="article" id="art-1">
+      <header class="article-header">
+        <span class="article-num">제 1 조</span>
+        <h2 class="article-title">시스템 개요</h2>
+      </header>
+      <div class="clause-body">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>항목</th><th>내용</th></tr></thead>
+            <tbody>
+              <tr><td><strong>제품명</strong></td><td>The Annoying Friend (학생 화면) / EduTech_Classmates (코드베이스)</td></tr>
+              <tr><td><strong>대상 사용자</strong></td><td>한국 초등학교 4–6학년 (주장 글쓰기 학습 대상)</td></tr>
+              <tr><td><strong>핵심 패러다임</strong></td><td>Learning Companion (Chan &amp; Baskin, 1988) — 답을 주는 교사가 아닌, 학생을 라이벌로 보는 또래</td></tr>
+              <tr><td><strong>학습 목표</strong></td><td>2022 개정 국어과 교육과정 + 5·6학년 국정교과서 5개 평가요소 기준의 주장글 작성</td></tr>
+              <tr><td><strong>핵심 차별화</strong></td><td>"잘 쓰면 친구가 약 올라하고(annoying), 못 쓰면 잘난 척(less-annoying)" 이중 페르소나</td></tr>
+              <tr><td><strong>핵심 risk</strong></td><td>Cognitive offloading (Risko &amp; Gilbert, 2016) — 학생이 친구에게 답을 받아 베끼는 행위. 모든 정책은 이 risk를 막기 위해 설계됨.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ 제2조 ============ -->
+    <article class="article" id="art-2">
+      <header class="article-header">
+        <span class="article-num">제 2 조</span>
+        <h2 class="article-title">데이터 아키텍처</h2>
+      </header>
+
+      <div class="clause" id="art-2-1">
+        <header class="clause-header">
+          <span class="clause-num">제 1 항</span>
+          <h3 class="clause-title">테이블 (data/schema.sql)</h3>
+        </header>
+        <div class="clause-body">
+<pre><code>sessions                      세션 메타 (학생 별명, 학년, 주제, 현재 phase, 상태)
+draft_revisions               모든 글쓰기 스냅샷 (autosave + commit + regress)
+turns                         학생-AI 대화 턴 (role, trigger, paragraph_idx, calibration FK)
+phase_paragraph_commits       페이즈/문단별 commit 상태 (회귀 시 row 삭제)
+calibrations                  제출/도움 시점 평가 (signals + curriculum signals + tone/domain 결정)
+closures                      세션당 1회 — 3축 평가 + persuasion 훅</code></pre>
+        </div>
+      </div>
+
+      <div class="clause" id="art-2-2">
+        <header class="clause-header">
+          <span class="clause-num">제 2 항</span>
+          <h3 class="clause-title">FK / 삭제 정책</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>모든 자식 테이블은 <code>session_id</code> FK + <code>ON DELETE CASCADE</code></li>
+            <li><code>turns.related_draft_id</code>, <code>turns.calibration_id</code>, <code>phase_paragraph_commits.committed_draft_id</code>, <code>calibrations.draft_id</code> 는 <strong>non-cascade FK</strong> → 세션 일괄 삭제 시 자식 → 부모 순서 준수 (<code>scripts/db-prune-sessions.mjs</code> 참고)</li>
+            <li><strong><code>db-prune-sessions.mjs</code> 삭제 순서</strong>: <code>turns → calibrations → phase_paragraph_commits → closures → draft_revisions → sessions</code> (FK 의존 역순). 트랜잭션으로 감싸지 않으므로 중간 실패 시 부분 삭제 상태 가능 — <code>--apply</code> 전 반드시 백업 권장.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-2-2a">
+        <header class="clause-header">
+          <span class="clause-num">제 2 항-부록 A</span>
+          <h3 class="clause-title">알려진 schema 보강 필요 항목 (2026-05-11 추가)</h3>
+        </header>
+        <div class="clause-body">
+          <p>현재 <code>data/schema.sql</code>은 다음 무결성 제약을 SQL 레벨에서 강제하지 않음. 응용 레이어 검증에 의존 중이므로 향후 마이그레이션에서 보강 권장:</p>
+          <ul>
+            <li><strong>enum CHECK 제약 부재</strong>: <code>sessions.status</code> (<code>active|completed|abandoned</code>), <code>sessions.current_phase</code> (<code>intro|body|conclusion|title|done</code>), <code>draft_revisions.source</code> (<code>student_write|student_revise|committed|regress_uncommit</code>), <code>turns.tone</code>/<code>calibrations.next_tone</code> (<code>annoying|less-annoying</code>), <code>turns.domain</code>/<code>calibrations.next_domain</code> (<code>idea|writing</code>), <code>calibrations.trigger</code> (<code>submit|help</code>)</li>
+            <li><strong>paragraph_idx 범위 제약 부재</strong>: 본론 0..4 강제 CHECK 없음 (응용 레이어에서 검증 — <code>app/api/sessions/[id]/draft/route.ts</code>)</li>
+            <li><strong>non-cascade FK의 명시적 동작</strong>: <code>ON DELETE</code> 절 미기재로 SQLite 기본값(NO ACTION)에 의존 — 명시적 <code>ON DELETE RESTRICT</code> 권장</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-2-3">
+        <header class="clause-header">
+          <span class="clause-num">제 3 항</span>
+          <h3 class="clause-title">데이터 보존 / 익명화</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>학생 이름 대신 <strong>별명(persona_name)</strong> 만 수집</li>
+            <li>API 키는 서버 환경변수 (<code>ANTHROPIC_API_KEY</code>)로 fallback, 클라이언트 입력은 sessionStorage에만 캐시 (DB 미저장)</li>
+            <li>모든 글·대화·평가 row는 연구 자료로 보존 (별도 만료 정책 없음)</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ 제3조 ============ -->
+    <article class="article" id="art-3">
+      <header class="article-header">
+        <span class="article-num">제 3 조</span>
+        <h2 class="article-title">학습 플로우</h2>
+      </header>
+
+      <div class="clause" id="art-3-1">
+        <header class="clause-header">
+          <span class="clause-num">제 1 항</span>
+          <h3 class="clause-title">페이즈 (Phase)</h3>
+        </header>
+        <div class="clause-body">
+          <p>순차: <code>intro → body → conclusion → title → done</code></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Phase</th><th>의미</th><th>UI</th></tr></thead>
+              <tbody>
+                <tr><td><strong>intro</strong></td><td>서론 1문단</td><td>단일 textarea</td></tr>
+                <tr><td><strong>body</strong></td><td>본론 1~5문단 (정석 3문단)</td><td>문단별 list, 문단마다 [🤝 같이 고민] [🎯 친구 설득] 버튼</td></tr>
+                <tr><td><strong>conclusion</strong></td><td>결론 1문단</td><td>단일 textarea</td></tr>
+                <tr><td><strong>title</strong></td><td>제목 1줄 (10~25자)</td><td>input</td></tr>
+                <tr><td><strong>done</strong></td><td>완료</td><td>result 페이지로 redirect</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="clause" id="art-3-2">
+        <header class="clause-header">
+          <span class="clause-num">제 2 항</span>
+          <h3 class="clause-title">회귀 (Regression)</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>학생은 <strong>이미 commit한 페이즈</strong>로 자유롭게 돌아갈 수 있음 (페이즈 인디케이터 클릭 → 회귀 dialog)</li>
+            <li>회귀 시 <code>phase_paragraph_commits</code> row 삭제 + <code>draft_revisions</code>에 <code>source='regress_uncommit'</code> 새 row 기록 (이력 보존)</li>
+            <li>미진입 페이즈로의 점프는 불가</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-3-3">
+        <header class="clause-header">
+          <span class="clause-num">제 3 항</span>
+          <h3 class="clause-title">본론 정책 (2026-05-09 변경)</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li><strong>최소 1문단</strong>으로도 commit 가능 — 빈 문단은 자동 skip</li>
+            <li><strong>정석 3문단</strong> — 1문단 commit 시 calibrator composite × 0.85, 2문단 × 0.92, 3문단 이상 ×1.0</li>
+            <li><strong>최대 5문단</strong></li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ 제4조 ============ -->
+    <article class="article" id="art-4">
+      <header class="article-header">
+        <span class="article-num">제 4 조</span>
+        <h2 class="article-title">평가 시스템</h2>
+      </header>
+
+      <div class="clause" id="art-4-1">
+        <header class="clause-header">
+          <span class="clause-num">제 1 항</span>
+          <h3 class="clause-title">신호 분류 (lib/types.ts)</h3>
+        </header>
+        <div class="clause-body">
+          <p><strong>Signals</strong> (5 평가요소 + 행동 신호, <code>signals_json</code>):</p>
+          <ol>
+            <li>claim_clarity — 주장의 명료성</li>
+            <li>evidence_appropriateness — 근거의 적절성</li>
+            <li>evidence_relevance — 근거의 관련성</li>
+            <li>expression_appropriateness — 표현의 적절성</li>
+            <li>structural_coherence — 구조적 일관성</li>
+          </ol>
+          <p>+ help_request_count, self_revision_count, response_complexity, lexical_diversity</p>
+
+          <p style="margin-top:18px;"><strong>CurriculumSignals</strong> (페이즈별 헌법 신호, <code>curriculum_signals_json</code>) — 각 신호는 위반 시 <strong>severity(0.4–1.0)</strong> 가중치를 부여받음 (<code>lib/calibrator.ts:55-103</code>):</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Phase</th><th>신호</th><th>severity</th></tr></thead>
+              <tbody>
+                <tr><td rowspan="3"><strong>intro</strong></td><td>thesis_present</td><td><strong>1.0</strong></td></tr>
+                <tr><td>thesis_singular</td><td>0.8</td></tr>
+                <tr><td>thesis_assertive_form</td><td>0.6</td></tr>
+                <tr><td rowspan="5"><strong>body</strong></td><td>topic_sentence_present</td><td><strong>1.0</strong></td></tr>
+                <tr><td>argument_method_identifiable</td><td>0.9</td></tr>
+                <tr><td>appropriateness_to_thesis (&lt; 0.5 시)</td><td><code>1.0 − 점수</code></td></tr>
+                <tr><td>appropriateness_to_preceding (&lt; 0.5 시)</td><td><code>1.0 − 점수</code></td></tr>
+                <tr><td>link_word_used</td><td>0.4</td></tr>
+                <tr><td rowspan="5"><strong>conclusion</strong></td><td>summary_present</td><td>0.9</td></tr>
+                <tr><td>summary_concise</td><td>0.5</td></tr>
+                <tr><td>punch_line_present</td><td>0.9</td></tr>
+                <tr><td>no_new_argument</td><td>0.85</td></tr>
+                <tr><td>thesis_recall_clear</td><td>0.7</td></tr>
+                <tr><td rowspan="4"><strong>title</strong></td><td>title_present</td><td><strong>1.0</strong></td></tr>
+                <tr><td>title_concise</td><td>0.5</td></tr>
+                <tr><td>title_relevant_to_thesis (&lt; 0.5 시)</td><td><code>1.0 − 점수</code></td></tr>
+                <tr><td>title_intriguing_or_assertive</td><td>0.6</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Severity는 weakest 신호 선정에 사용 (가장 큰 severity → "가장 약한 신호"로 라벨링).</p>
+        </div>
+      </div>
+
+      <div class="clause" id="art-4-2">
+        <header class="clause-header">
+          <span class="clause-num">제 2 항</span>
+          <h3 class="clause-title">calibrate() 결정 로직 (lib/calibrator.ts)</h3>
+        </header>
+        <div class="clause-body">
+          <ol>
+            <li>composite = 평가요소 평균 × 0.7 + (1 − 헌법위반비율) × 0.3</li>
+            <li>본론 페이즈는 paragraph 수 페널티 적용 (1=×0.85, 2=×0.92, 3+=×1.0)</li>
+            <li>tone 결정 (우선순위 순):
+              <ul style="margin-top:6px;">
+                <li>① composite ≥ 0.65 + 헌법위반 ≤ 1 → <strong>annoying</strong> (학생 잘 씀)</li>
+                <li>② composite &lt; 0.45 OR 위반 ≥ 3 OR help ≥ 2 → <strong>less-annoying</strong> (학생 못 씀)</li>
+                <li>③ 자기수정 ≥ 1회 + composite ≥ 0.55 → <strong>annoying</strong> (스스로 다듬는 학생 도전)</li>
+                <li>④ 그 외 (중간 구간 0.45 ≤ composite &lt; 0.65) → <strong>less-annoying</strong> (디폴트)</li>
+              </ul>
+            </li>
+            <li>weakest 영역 판정 (<code>lib/calibrator.ts:179-190</code>):
+              <ul style="margin-top:6px;">
+                <li>헌법 위반이 있으면 그 중 severity 최댓값을 weakest로 채택</li>
+                <li>5 평가요소 중 점수 &lt; <strong>0.55</strong> 인 항목이 있고, 그 점수가 헌법 weakest보다 더 낮을 경우(≤ <strong>0.4</strong>) 5 평가요소 weakest로 덮어씀</li>
+              </ul>
+            </li>
+            <li>domain 결정 (<code>lib/calibrator.ts:193-200</code>):
+              <ul style="margin-top:6px;">
+                <li>weakest source가 'curriculum' OR 5 평가요소 최저 점수 &lt; 0.5 → <strong>writing</strong></li>
+                <li>그 외 → <strong>idea</strong> (5 평가요소 데이터가 없는 fallback도 idea로 수렴)</li>
+              </ul>
+            </li>
+            <li>readyForNext: composite ≥ 0.75 + 헌법위반 ≤ 1 → 다음 단계 권유 신호</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="clause" id="art-4-2a">
+        <header class="clause-header">
+          <span class="clause-num">제 2 항-부록 A</span>
+          <h3 class="clause-title">LLM 호출 파라미터 (lib/claude.ts, app/api/sessions/[id]/turn|closure/route.ts)</h3>
+        </header>
+        <div class="clause-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>호출 지점</th><th>model</th><th>maxTokens</th><th>temperature</th><th>비고</th></tr></thead>
+              <tbody>
+                <tr><td><code>evaluateDraft()</code> (lib/claude.ts:188)</td><td>claude-sonnet-4-6</td><td>800</td><td><strong>0.2</strong></td><td>평가 일관성 우선</td></tr>
+                <tr><td>친구 발화 (turn route:347)</td><td>claude-sonnet-4-6</td><td>600</td><td><strong>0.7</strong></td><td>자연스러운 어조</td></tr>
+                <tr><td>Closure 1차 (closure route:86, <code>reinforce=false</code>)</td><td>claude-sonnet-4-6</td><td>1500</td><td>0.4</td><td>균형</td></tr>
+                <tr><td>Closure retry (closure route, <code>reinforce=true</code>)</td><td>claude-sonnet-4-6</td><td>1500</td><td><strong>0.2</strong></td><td>강한 형식 지시 + 보수적</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><code>evaluateDraft</code> JSON 파싱 실패 시 빈 scores + null curriculum 반환 (<code>lib/claude.ts:199</code>) — calibrator는 이를 받아 avgEval=0.5 기본값 사용.</p>
+        </div>
+      </div>
+
+      <div class="clause" id="art-4-3">
+        <header class="clause-header">
+          <span class="clause-num">제 3 항</span>
+          <h3 class="clause-title">게이지 (lib/gauge.ts)</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>누적 가중 평균 (intro 0.15 + body 0.55 + conclusion 0.20 + title 0.10)</li>
+            <li>같은 phase 내 paragraph 점수의 평균을 phase score로</li>
+            <li>진행한 phase의 가중치 합으로 정규화 → conclusion 진입 시 게이지 급락 방지</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ 제5조 ============ -->
+    <article class="article" id="art-5">
+      <header class="article-header">
+        <span class="article-num">제 5 조</span>
+        <h2 class="article-title">페르소나</h2>
+      </header>
+
+      <div class="clause" id="art-5-1">
+        <header class="clause-header">
+          <span class="clause-num">제 1 항</span>
+          <h3 class="clause-title">기본 정체성 (lib/persona.ts)</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li><strong>잘난척 까칠한 친구</strong> — 한국어 반말, 또래 어투</li>
+            <li>학생을 <strong>라이벌</strong>로 봄. 답을 주는 교사 아님</li>
+            <li>학생 글을 대신 작성 안 함, 예시 문장 통째 제공 안 함</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-5-2">
+        <header class="clause-header">
+          <span class="clause-num">제 2 항</span>
+          <h3 class="clause-title">절대 금지</h3>
+        </header>
+        <div class="clause-body">
+          <ol>
+            <li>직접 답·정답·완성문 제공 금지</li>
+            <li>raw 점수·신호 라벨·헌법 조항 그대로 발화 금지 ("5점 만점에 X점", "thesis_singular: false" 등)</li>
+            <li>일방적 칭찬 금지</li>
+            <li><strong>학생 수정·재요청을 짜증으로 받지 않기</strong> ("또 봤어?" 류 절대 금지) — 매번 새로 평가</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="clause" id="art-5-3">
+        <header class="clause-header">
+          <span class="clause-num">제 3 항</span>
+          <h3 class="clause-title">Tone × Domain 4매트릭스</h3>
+        </header>
+        <div class="clause-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th></th><th>idea</th><th>writing</th></tr></thead>
+              <tbody>
+                <tr><td><strong>annoying</strong></td><td>학생 잘 씀 + 사고 자극</td><td>학생 잘 씀 + 헌법 약점 도전</td></tr>
+                <tr><td><strong>less-annoying</strong></td><td>학생 못 씀 + 부드러운 사고 자극</td><td>학생 못 씀 + 헌법 약점 안내</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="clause" id="art-5-4">
+        <header class="clause-header">
+          <span class="clause-num">제 4 항</span>
+          <h3 class="clause-title">Tone 시각화 (FriendFace)</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li><strong>annoying</strong> → V자 눈썹 + 노려보는 눈 + 빨간 볼</li>
+            <li><strong>less-annoying</strong> → 윙크 + 옆미소 + 핑크 볼</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ 제6조 ============ -->
+    <article class="article" id="art-6">
+      <header class="article-header">
+        <span class="article-num">제 6 조</span>
+        <h2 class="article-title">UX 정책</h2>
+      </header>
+
+      <div class="clause" id="art-6-1">
+        <header class="clause-header">
+          <span class="clause-num">제 1 항</span>
+          <h3 class="clause-title">도움 vs 설득 (학생 2-button policy)</h3>
+        </header>
+        <div class="clause-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>버튼</th><th>횟수</th><th>용도</th><th>카운터 단위</th></tr></thead>
+              <tbody>
+                <tr><td>🤝 같이 고민해줘</td><td><strong>2회 / phase·문단</strong></td><td>막혔을 때 사고 자극·아이디어</td><td>body는 문단별, 그 외는 phase 단위</td></tr>
+                <tr><td>🎯 친구 설득하기</td><td><strong>무제한</strong></td><td>평가 받기 + 라이벌 도전</td><td>—</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>도움 카드 소진 시 "친구 설득하기로 평가 받아봐!" 안내. 설득은 무제한이지만 perfectionism brake로 ≥3회부터 친구가 "다음으로 가라"고 권유.</p>
+
+          <p style="margin-top:14px;"><strong>help vs submit 처리 차이</strong> (<code>app/api/sessions/[id]/turn/route.ts:272-283</code>):</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>trigger</th><th>evaluateDraft 호출</th><th>calibrate 호출</th><th>tone/domain 결정</th></tr></thead>
+              <tbody>
+                <tr><td><code>submit</code></td><td>✅ 실행 (5 평가요소 + 헌법 신호)</td><td>✅ 실행</td><td>새 calibration 결과로 갱신</td></tr>
+                <tr><td><code>help</code></td><td>❌ skip</td><td>❌ skip</td><td><strong>직전 calibration의 tone 유지</strong> + helpDomain → domain 강제</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>→ 도움 요청은 "어조 재평가"가 아니라 "직전 평가 상태에서 도메인만 학생 의도로 전환". help 카운터(2회/단위) 초과 시 429 응답.</p>
+        </div>
+      </div>
+
+      <div class="clause" id="art-6-2">
+        <header class="clause-header">
+          <span class="clause-num">제 2 항</span>
+          <h3 class="clause-title">readyForNext 권유 메커니즘</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>composite ≥ 0.75 → 친구 발화에 "쳇... 됐어. 다음 가서 또 도전해 볼래?" 같은 권유 인젝션</li>
+            <li>사이드바에 "👉 친구가 인정했어! 이제 다음으로 가도 좋아!" 카드 표시</li>
+            <li>다음으로 버튼에 <code>ready-pulse</code> 애니메이션</li>
+            <li>강제 아님 — 학생이 더 다듬어도 자유</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-6-3">
+        <header class="clause-header">
+          <span class="clause-num">제 3 항</span>
+          <h3 class="clause-title">Perfectionism Brake</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>같은 phase·문단을 ≥3회 평가/도움 요청하면 system prompt에 "이 정도면 충분해. 같은 거 자꾸 다듬는 거 시간 아까워." 인젝션</li>
+            <li>한 곳에 갇혀 글 전체를 끝내지 못하는 것을 방지</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-6-4">
+        <header class="clause-header">
+          <span class="clause-num">제 4 항</span>
+          <h3 class="clause-title">Revision 인식 (자기참조 버그 방지 — 2026-05-09 fix)</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>turn route에서 student turn INSERT 후 <code>getAllTurns()</code>로 다시 읽을 때, <strong>방금 insert된 row를 명시 제외</strong>해야 prior 카운트가 정확</li>
+            <li>첫 제출 → revisionIdx=0 → "이전 버전 비교" 모드 안 켜짐</li>
+            <li>2회차 이상 → previousVersion = 직전 student turn의 글, system prompt에 "[직전 버전 — 비교용]" 섹션 인젝션</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-6-5">
+        <header class="clause-header">
+          <span class="clause-num">제 5 항</span>
+          <h3 class="clause-title">Race Condition 방지 (autosave)</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li><code>scheduleAutosave(text, phase, paragraphIdx)</code> (<code>app/write/[sessionId]/page.tsx:244</code>) — phase·idx를 명시 인자로 받아 React state 클로저 캡처 차단</li>
+            <li><strong>debounce 1100ms</strong> (<code>app/write/[sessionId]/page.tsx:286</code>) — 본론에서 1문단 입력 후 1100ms 내 3문단으로 이동해도 1문단 저장이 3문단으로 덮어쓰기 안 됨</li>
+            <li>저장 완료 시 "저장됐어! 💾" toast 표시</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ 제7조 ============ -->
+    <article class="article" id="art-7">
+      <header class="article-header">
+        <span class="article-num">제 7 조</span>
+        <h2 class="article-title">Closure (글 마무리 평가)</h2>
+      </header>
+
+      <div class="clause" id="art-7-1">
+        <header class="clause-header">
+          <span class="clause-num">제 1 항</span>
+          <h3 class="clause-title">3축 평가 (2026-05-09 도입)</h3>
+        </header>
+        <div class="clause-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>축</th><th>평가 기준</th></tr></thead>
+              <tbody>
+                <tr><td><strong>글 구조 (structure)</strong></td><td>서론 명제, 본론 소주제·논증, 결론 정리, 제목</td></tr>
+                <tr><td><strong>아이디어·내용 (content)</strong></td><td>5개 평가요소 종합</td></tr>
+                <tr><td><strong>친구 피드백 수용 (feedback_acceptance)</strong></td><td>학생이 친구의 반박/되묻기에 어떻게 응답했는가</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>각 축은 0~100 점수 + 친구 어투 코멘트 + passed/failed 라벨 배열.</p>
+        </div>
+      </div>
+
+      <div class="clause" id="art-7-2">
+        <header class="clause-header">
+          <span class="clause-num">제 2 항</span>
+          <h3 class="clause-title">Persuasion 훅</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>결과 페이지 <strong>최상단·최하단</strong>에 큰 카드: "결론적으로 나는 네 주장에 N% 확신이 들었어"</li>
+            <li>N = persuasion_pct (0~100)</li>
+            <li>closure_type:
+              <ul style="margin-top:6px;">
+                <li><strong>full</strong> (85~100) — 친구 약오르며 인정</li>
+                <li><strong>partial</strong> (35~85) — 일부 축 약함</li>
+                <li><strong>impasse</strong> (0~35) — 핵심 축 다수 약함</li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-7-3">
+        <header class="clause-header">
+          <span class="clause-num">제 3 항</span>
+          <h3 class="clause-title">안정화 (2026-05-09)</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>maxTokens 1500 (기존 800 → 잘림 방지)</li>
+            <li>파서: smart quote 정규화 (U+201C 등), trailing comma 제거, 마지막 <code>}</code>까지 잘라 복구 (<code>lib/closure.ts:42-54</code>)</li>
+            <li><strong>재시도 정책</strong> (<code>app/api/sessions/[id]/closure/route.ts:78-100</code>):
+              <ul style="margin-top:6px;">
+                <li><strong>JSON 파싱 실패 시</strong>: 1회 retry (<code>reinforce=true</code>, 강한 형식 지시 + temperature 0.2)</li>
+                <li><strong>Anthropic API 호출 자체가 실패한 경우</strong>: retry 없이 즉시 502 반환 (재시도해도 같은 결과로 가정)</li>
+              </ul>
+            </li>
+            <li><strong>Fallback closure 기본값</strong> (<code>lib/closure.ts:106-110</code>):
+              <ul style="margin-top:6px;">
+                <li>parse 두 번 다 실패 시 fallback 반환 — 학생이 결과 페이지를 못 보는 상황 방지</li>
+                <li><strong>closure_type별 기본 persuasion_pct</strong>: <code>full=95</code>, <code>partial=60</code>, <code>impasse=15</code></li>
+                <li>통계 분석 시 outlier 식별: <code>closures.rationale_json.reasoning</code>에 "fallback" 키워드 포함</li>
+              </ul>
+            </li>
+            <li><strong>Idempotent</strong>: 이미 closure가 존재하면 재호출 시 재계산 없이 <code>reused=true</code> 응답</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ 제8조 ============ -->
+    <article class="article" id="art-8">
+      <header class="article-header">
+        <span class="article-num">제 8 조</span>
+        <h2 class="article-title">운영 환경</h2>
+      </header>
+
+      <div class="clause" id="art-8-1">
+        <header class="clause-header">
+          <span class="clause-num">제 1 항</span>
+          <h3 class="clause-title">인프라</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>호스팅: Vercel (Fluid Compute, Node.js 24)</li>
+            <li>DB: Turso (libSQL, 9GB free tier, AWS ap-northeast-1)</li>
+            <li>LLM: Anthropic Claude (<code>claude-sonnet-4-6</code> 기본, <code>lib/claude.ts:30</code> <code>DEFAULT_MODEL</code>)</li>
+            <li>런타임: Next.js 16 App Router (Turbopack)</li>
+            <li>인증 보호 미들웨어: <code>proxy.ts</code> — <code>/admin/*</code>, <code>/api/admin/*</code> 보호. <code>admin-session</code> httpOnly 쿠키 값이 <code>ADMIN_PASSWORD</code>와 일치할 때만 통과. API 경로 인증 실패 시 401 JSON, UI 경로는 <code>/admin/login</code>으로 redirect.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-8-2">
+        <header class="clause-header">
+          <span class="clause-num">제 2 항</span>
+          <h3 class="clause-title">환경 변수 (Vercel Dashboard 등록 필수)</h3>
+        </header>
+        <div class="clause-body">
+<pre><code>TURSO_DATABASE_URL       libsql://…
+TURSO_AUTH_TOKEN         JWT 형식 토큰
+ADMIN_PASSWORD           관리자 페이지 비밀번호
+ANTHROPIC_API_KEY        클라이언트 입력 없을 때 fallback</code></pre>
+        </div>
+      </div>
+
+      <div class="clause" id="art-8-3">
+        <header class="clause-header">
+          <span class="clause-num">제 3 항</span>
+          <h3 class="clause-title">비용·한도</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>Anthropic API: 클라이언트 입력 키 우선 사용. 학생 사용 부담 X (서버 키만 쓸 시 운영자 부담)</li>
+            <li>Turso: 일일 row read 1억 / 9GB storage 무료 — 실 사용량은 한 학기 200세션 기준 ~50MB</li>
+            <li>Vercel: Hobby plan 무료, 함수 실행 100GB-Hr/월</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-8-4">
+        <header class="clause-header">
+          <span class="clause-num">제 4 항</span>
+          <h3 class="clause-title">배포 프로세스</h3>
+        </header>
+        <div class="clause-body">
+          <ol>
+            <li><code>npm run build</code> 로컬 검증 (TypeScript + Next.js 빌드 통과 필수)</li>
+            <li><code>git push</code> → GitHub</li>
+            <li>Vercel auto-deploy (main branch)</li>
+            <li>env 변수 변경 시 Vercel Dashboard에서 등록 후 <strong>Redeploy 필수</strong> (env는 빌드 시점 주입)</li>
+          </ol>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ 제9조 ============ -->
+    <article class="article" id="art-9">
+      <header class="article-header">
+        <span class="article-num">제 9 조</span>
+        <h2 class="article-title">관리자 / 연구자 도구</h2>
+      </header>
+
+      <div class="clause" id="art-9-1">
+        <header class="clause-header">
+          <span class="clause-num">제 1 항</span>
+          <h3 class="clause-title">관리자 페이지 (<code>/admin</code>)</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>httpOnly 쿠키 기반 인증 (<code>/api/admin/login</code>)</li>
+            <li>proxy.ts middleware가 <code>/admin/*</code>, <code>/api/admin/*</code> 보호</li>
+            <li>로그인 페이지/엔드포인트만 public</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="clause" id="art-9-2">
+        <header class="clause-header">
+          <span class="clause-num">제 2 항</span>
+          <h3 class="clause-title">데이터 export</h3>
+        </header>
+        <div class="clause-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>경로</th><th>형식</th><th>용도</th></tr></thead>
+              <tbody>
+                <tr><td><code>/api/sessions/[id]/export</code></td><td>JSON</td><td>세션 1건 전체 (drafts + turns + calibrations + closure + commits)</td></tr>
+                <tr><td><code>/api/admin/export-csv?table=all</code></td><td>CSV (UTF-8 BOM, Excel 호환)</td><td>모든 세션 요약 (statistics)</td></tr>
+                <tr><td><code>/api/admin/export-csv?table=...</code></td><td>CSV</td><td>단일 테이블 dump (sessions / drafts / turns / calibrations / closures / phase_commits)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>한글 파일명: RFC 5987 (<code>filename*=UTF-8''…</code>) + ASCII fallback.</p>
+        </div>
+      </div>
+
+      <div class="clause" id="art-9-3">
+        <header class="clause-header">
+          <span class="clause-num">제 3 항</span>
+          <h3 class="clause-title">Admin 세션 상세 (<code>/admin/sessions/[id]</code>)</h3>
+        </header>
+        <div class="clause-body">
+          <ul>
+            <li>탭: 타임라인 / drafts / 🔀 변화 비교 (jsdiff char-level) / turns / calibrations / closure / raw JSON</li>
+            <li>학생 글이 어떻게 변해갔는지 디프 시각화 — 연구자 분석용</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ 제10조 ============ -->
+    <article class="article" id="art-10">
+      <header class="article-header">
+        <span class="article-num">제 10 조</span>
+        <h2 class="article-title">보안 / 개인정보</h2>
+      </header>
+      <div class="clause-body">
+        <ul>
+          <li>학생 이름 미수집 (별명만)</li>
+          <li>학생 글은 익명 별명에 묶여 보존</li>
+          <li>API 키는 서버 환경변수로만 fallback, 클라이언트 입력은 sessionStorage에만 캐시 (브라우저 탭 닫으면 소멸)</li>
+          <li>ADMIN_PASSWORD는 평문 비교 (httpOnly 쿠키로만 전송) — 강력한 값 사용 권장</li>
+        </ul>
+      </div>
+    </article>
+
+    <!-- ============ 제11조 ============ -->
+    <article class="article" id="art-11">
+      <header class="article-header">
+        <span class="article-num">제 11 조</span>
+        <h2 class="article-title">알려진 제약 / 향후 개선</h2>
+      </header>
+      <div class="clause-body">
+        <ul>
+          <li>LLM 평가 분산: 같은 글이라도 temperature 효과로 점수 ±0.05 변동 가능. 분석 시 단일 평가가 아닌 다회 평균 권장</li>
+          <li>글자 수 ≥ 2000자 시 evaluateDraft 응답 시간 ≥ 5s</li>
+          <li>closure parse 실패 fallback의 persuasion_pct=60은 통계 분석 시 outlier — <code>closures.rationale_json.reasoning</code>에 "fallback" 명시되어 있으니 필터 가능</li>
+          <li>학생이 페이즈 인디케이터를 빠르게 연속 클릭하면 회귀 race 가능 (다이얼로그로 완화되나 완전 차단 아님)</li>
+          <li><strong>schema CHECK 제약 부재</strong>: enum 컬럼이 TEXT로만 정의되어 응용 레이어 검증에 의존 (<a href="#art-2-2a">제2조 제2항-부록 A</a> 참고). 향후 마이그레이션에서 보강 필요</li>
+          <li><strong>트랜잭션 미사용</strong>: <code>db-prune-sessions.mjs</code>의 다단계 DELETE가 단일 트랜잭션이 아님 — 중간 실패 시 부분 삭제 상태 가능</li>
+          <li><strong>헌법 신호 severity 가중치 임계값 (0.55, 0.4)</strong> 및 <strong>calibrate 임계값 (0.45, 0.55, 0.65, 0.75)</strong> 모두 휴리스틱 설정값으로 경험적 검증 미완료 — 추가 데이터 누적 후 ROC 분석 권장 (단, 0.45/0.65는 Murray &amp; Arroyo (2002)의 ZPD 조작적 정의[35%/70%]와 구조적으로 동형)</li>
+        </ul>
+      </div>
+    </article>
+
+    <!-- ============ 제12조 ============ -->
+    <article class="article" id="art-12">
+      <header class="article-header">
+        <span class="article-num">제 12 조</span>
+        <h2 class="article-title">API 계약 (HTTP 응답 코드)</h2>
+      </header>
+      <div class="clause-body">
+        <p>각 엔드포인트의 명시적 에러 코드 (<code>app/api/sessions/[id]/turn|commit|uncommit|closure/route.ts</code>):</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>코드</th><th>의미</th><th>발생 지점</th></tr></thead>
+            <tbody>
+              <tr><td><strong>400</strong></td><td>입력 검증 실패</td><td>trigger 미지정/오타, helpDomain 누락, phase 오타, paragraphIdx 범위 초과</td></tr>
+              <tr><td><strong>401</strong></td><td>관리자 인증 실패</td><td><code>proxy.ts</code> — <code>admin-session</code> 쿠키 미일치</td></tr>
+              <tr><td><strong>404</strong></td><td>세션 미존재</td><td><code>getSession()</code> null</td></tr>
+              <tr><td><strong>409</strong></td><td>상태 충돌</td><td><code>current_phase='done'</code> 후 turn 시도, uncommit 대상 row 부재, closure 대상 phase 부적절</td></tr>
+              <tr><td><strong>429</strong></td><td>help 카드 초과</td><td>같은 phase·문단 help ≥ 2</td></tr>
+              <tr><td><strong>502</strong></td><td>외부 LLM 호출 실패</td><td>Anthropic API 장애 (closure는 retry 없이 즉시 502)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-top:14px;"><strong>입력 검증 한계</strong>:</p>
+        <ul>
+          <li><code>personaName</code> 길이 제한 미강제 (trim만 수행)</li>
+          <li><code>grade</code> 정수 타입 검증 미강제 (4–6 범위 체크만)</li>
+          <li>draft <code>content</code> 길이 제한 미강제</li>
+        </ul>
+      </div>
+    </article>
+
+    <!-- ============ 변경 이력 ============ -->
+    <article class="article changelog" id="changelog">
+      <header class="article-header">
+        <span class="article-num changelog-stamp">부 칙</span>
+        <h2 class="article-title">변경 이력</h2>
+      </header>
+      <div class="clause-body">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:140px;">날짜</th><th>변경</th></tr></thead>
+            <tbody>
+              <tr><td>2026-05-09</td><td>v2 schema 마이그레이션 (paragraph_idx, content_hash, help_domain) + 도움 카드 2/2 정책</td></tr>
+              <tr><td>2026-05-09</td><td>본론 race condition fix, 본론 최소 1문단 + 페널티, 게이지 누적 가중 평균</td></tr>
+              <tr><td>2026-05-09</td><td>closure 3축 + persuasion 훅, JSON RFC 5987, CSV 일괄 export</td></tr>
+              <tr><td>2026-05-09</td><td>revision 자기참조 버그 fix</td></tr>
+              <tr><td>2026-05-09</td><td>별하 심볼 favicon + BrandHeader</td></tr>
+              <tr><td>2026-05-10</td><td>본 운영 정책서 작성</td></tr>
+              <tr><td><strong>2026-05-11</strong></td><td>코드 전수감사 후 보강: §2.2 삭제 순서·§2.2-A schema 무결성 항·§4.1 severity 표·§4.2 weakest/domain 결정 상세·§4.2-A LLM 호출 파라미터·§6.1 help vs submit·§6.5 autosave 1100ms (800→1100 사실 정정)·§7.3 fallback 기본값 전체·§12 API 계약 신설</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+
+  </main>
+</div>
+
+<script>
+  // 1) 목차 클릭 → active 표시
+  const links = document.querySelectorAll('.toc-list a');
+  const sections = Array.from(links).map(a => {
+    const id = a.getAttribute('href').slice(1);
+    return { link: a, el: document.getElementById(id) };
+  }).filter(s => s.el);
+
+  function setActive() {
+    const scrollY = window.scrollY + 80;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.el.offsetTop <= scrollY) current = s;
+      else break;
+    }
+    links.forEach(a => a.classList.remove('active'));
+    if (current) current.link.classList.add('active');
+  }
+  window.addEventListener('scroll', setActive, { passive: true });
+  setActive();
+
+  // 2) 검색 — 목차 필터링
+  const searchInput = document.getElementById('tocSearch');
+  searchInput.addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('.toc-list li').forEach(li => {
+      const text = li.textContent.toLowerCase();
+      li.style.display = q && !text.includes(q) ? 'none' : '';
+    });
+  });
+
+  // 3) 단축키 — / 키로 검색 포커스
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && document.activeElement !== searchInput) {
+      e.preventDefault();
+      searchInput.focus();
+    }
+  });
+</script>
+
+</body>
+</html>
