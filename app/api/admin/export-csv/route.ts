@@ -8,7 +8,6 @@ function csvCell(v: unknown): string {
   if (typeof v === 'string') s = v;
   else if (typeof v === 'object') s = JSON.stringify(v);
   else s = String(v);
-  // 일관성: \r\n → \n으로 normalize
   s = s.replace(/\r\n/g, '\n');
   if (/[",\n]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
@@ -25,43 +24,48 @@ function rowsToCsv(headers: string[], rows: Record<string, unknown>[]): string {
   return lines.join('\n');
 }
 
-// GET /api/admin/export-csv?table=all
-//   ?table=sessions|drafts|turns|calibrations|closures|phase_commits|all  (default: all)
-//   ?format=single|multi  (single: 한 join CSV / multi: 5개 분리. default: multi)
-//
-// multi 모드는 지금은 첫 번째 매칭 테이블만 단일 CSV로 반환 (zip 묶음 의존성 없이 단순화).
-// 클라이언트에서 테이블별로 별도 호출하면 충분.
+// GET /api/admin/export-csv?table=all  (v3 schema 기반)
+//   table=all|sessions|drafts|turns|calibrations|closures|phase_commits|members|slots
+//   ('calibrations'·'phase_commits'는 v3에서 별도 테이블 없음 — turn/slot에서 가공)
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const table = url.searchParams.get('table') ?? 'all';
 
-  // ─── 'all' = 모든 테이블을 join한 wide CSV (분석가 친화) ───
   if (table === 'all') {
     const sql = `
       SELECT
-        s.id              AS session_id,
-        s.persona_name,
-        s.grade,
-        s.topic,
-        s.title,
-        s.started_at,
-        s.last_updated,
-        s.status,
-        s.current_phase,
+        ws.id              AS session_id,
+        COALESCE(m.nickname, m.real_name, '(미매핑)') AS persona_name,
+        m.grade,
+        ws.topic,
+        ws.title,
+        ws.started_at,
+        ws.last_updated,
+        CASE ws.status WHEN 'in_progress' THEN 'active' ELSE ws.status END AS status,
+        ws.current_phase,
         c.closure_type,
         c.persuasion_pct,
         c.agent_message   AS closure_message,
         c.rationale_json  AS closure_rationale_json,
         c.created_at      AS closure_created_at,
-        (SELECT COUNT(*) FROM draft_revisions d WHERE d.session_id = s.id) AS total_drafts,
-        (SELECT COUNT(*) FROM turns t WHERE t.session_id = s.id)            AS total_turns,
-        (SELECT COUNT(*) FROM turns t WHERE t.session_id = s.id AND t.role = 'student') AS student_turns,
-        (SELECT COUNT(*) FROM turns t WHERE t.session_id = s.id AND t.role = 'student' AND t.triggered_by = 'help') AS help_turns,
-        (SELECT COUNT(*) FROM turns t WHERE t.session_id = s.id AND t.role = 'student' AND t.triggered_by = 'submit') AS submit_turns,
-        (SELECT COUNT(*) FROM calibrations cal WHERE cal.session_id = s.id) AS total_calibrations
-      FROM sessions s
-      LEFT JOIN closures c ON c.session_id = s.id
-      ORDER BY s.last_updated DESC
+        (SELECT COUNT(*) FROM draft d JOIN slot s2 ON s2.id = d.slot_id
+         WHERE s2.work_session_id = ws.id) AS total_drafts,
+        (SELECT COUNT(*) FROM turn t JOIN slot s2 ON s2.id = t.slot_id
+         WHERE s2.work_session_id = ws.id) AS total_turns,
+        (SELECT COUNT(*) FROM turn t JOIN slot s2 ON s2.id = t.slot_id
+         WHERE s2.work_session_id = ws.id AND t.role = 'student') AS student_turns,
+        (SELECT COUNT(*) FROM turn t JOIN slot s2 ON s2.id = t.slot_id
+         WHERE s2.work_session_id = ws.id AND t.role = 'student' AND t.triggered_by = 'help') AS help_turns,
+        (SELECT COUNT(*) FROM turn t JOIN slot s2 ON s2.id = t.slot_id
+         WHERE s2.work_session_id = ws.id AND t.role = 'student' AND t.triggered_by = 'submit') AS submit_turns,
+        (SELECT COUNT(*) FROM turn t JOIN slot s2 ON s2.id = t.slot_id
+         WHERE s2.work_session_id = ws.id AND t.role = 'assistant' AND t.signals_json IS NOT NULL) AS total_calibrations
+      FROM work_session ws
+      LEFT JOIN slot s ON s.work_session_id = ws.id AND s.owner_member_id IS NOT NULL
+      LEFT JOIN members m ON m.member_id = s.owner_member_id
+      LEFT JOIN closure c ON c.work_session_id = ws.id AND c.scope = 'individual'
+      GROUP BY ws.id
+      ORDER BY ws.last_updated DESC
     `;
     const result = await db.execute(sql);
     const rows = result.rows.map((r) => r as unknown as Record<string, unknown>);
@@ -91,29 +95,57 @@ export async function GET(request: Request) {
     return csvResponse(csv, 'sessions_summary');
   }
 
-  // ─── 단일 테이블 dump ───
+  // 단일 테이블 dump (v3 테이블명 기준)
   let sql = '';
   let baseFilename = table;
   switch (table) {
     case 'sessions':
-      sql = 'SELECT * FROM sessions ORDER BY last_updated DESC';
+      sql = 'SELECT * FROM work_session ORDER BY last_updated DESC';
+      baseFilename = 'work_session';
       break;
     case 'drafts':
-      sql = 'SELECT * FROM draft_revisions ORDER BY session_id, id';
-      baseFilename = 'draft_revisions';
+      sql = `SELECT d.*, s.phase AS slot_phase, s.paragraph_idx AS slot_paragraph_idx,
+                    s.work_session_id
+             FROM draft d JOIN slot s ON s.id = d.slot_id
+             ORDER BY s.work_session_id, d.id`;
+      baseFilename = 'draft';
       break;
     case 'turns':
-      sql = 'SELECT * FROM turns ORDER BY session_id, idx';
+      sql = `SELECT t.*, s.phase AS slot_phase, s.paragraph_idx AS slot_paragraph_idx,
+                    s.work_session_id
+             FROM turn t JOIN slot s ON s.id = t.slot_id
+             ORDER BY s.work_session_id, t.idx_in_session`;
+      baseFilename = 'turn';
       break;
     case 'calibrations':
-      sql = 'SELECT * FROM calibrations ORDER BY session_id, id';
+      // v3에서는 assistant turn 중 signals_json 있는 행
+      sql = `SELECT t.id, t.idx_in_session AS idx, s.work_session_id, s.phase, s.paragraph_idx,
+                    t.triggered_by AS trigger, t.related_draft_id AS draft_id,
+                    t.signals_json, t.curriculum_signals_json, t.tone AS next_tone,
+                    t.domain AS next_domain, t.weakest_violation_label, t.timestamp
+             FROM turn t JOIN slot s ON s.id = t.slot_id
+             WHERE t.role = 'assistant' AND t.signals_json IS NOT NULL
+             ORDER BY s.work_session_id, t.idx_in_session`;
       break;
     case 'closures':
-      sql = 'SELECT * FROM closures ORDER BY created_at DESC';
+      sql = 'SELECT * FROM closure ORDER BY created_at DESC';
+      baseFilename = 'closure';
       break;
     case 'phase_commits':
-      sql = 'SELECT * FROM phase_paragraph_commits ORDER BY session_id, phase, paragraph_idx';
+      // v3에서는 slot.status='committed'인 행
+      sql = `SELECT work_session_id AS session_id, phase, paragraph_idx,
+                    committed_draft_id, committed_at
+             FROM slot
+             WHERE status = 'committed' AND committed_draft_id IS NOT NULL
+             ORDER BY work_session_id, phase, paragraph_idx`;
       baseFilename = 'phase_paragraph_commits';
+      break;
+    case 'members':
+      sql = 'SELECT * FROM members ORDER BY member_id';
+      break;
+    case 'slots':
+      sql = 'SELECT * FROM slot ORDER BY work_session_id, id';
+      baseFilename = 'slot';
       break;
     default:
       return NextResponse.json({ error: `Unknown table: ${table}` }, { status: 400 });
@@ -130,7 +162,6 @@ export async function GET(request: Request) {
 }
 
 function csvResponse(csv: string, baseFilename: string): NextResponse {
-  // BOM 추가 — Excel이 UTF-8 한글을 깨지지 않게 인식
   const withBom = '\uFEFF' + csv;
   const ts = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
   const asciiName = `classmates_${baseFilename}_${ts}.csv`;
