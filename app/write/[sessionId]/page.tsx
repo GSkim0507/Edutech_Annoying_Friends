@@ -141,6 +141,11 @@ export default function WritePage({
     null
   );
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
+  // bodyParagraphs latest 값 — fetchState 등 useCallback closure에서 stale 방지용
+  const bodyParagraphsRef = useRef<BodyParagraph[]>([]);
+  useEffect(() => {
+    bodyParagraphsRef.current = bodyParagraphs;
+  }, [bodyParagraphs]);
 
   useEffect(() => {
     const cachedKey = sessionStorage.getItem(API_KEY_STORAGE);
@@ -217,17 +222,23 @@ export default function WritePage({
         .sort((a, b) => a - b);
       const maxIdx = indices.length > 0 ? Math.max(...indices) : -1;
       // 신규 진입은 정석 3문단 default, 이미 작성된 문단이 더 많으면 그만큼 표시
-      const paragraphCount = Math.max(DEFAULT_PARA, maxIdx + 1);
-
+      // 추가로 client에 더 많은 문단이 있다면(미저장 paragraph) 그 길이도 보존
+      // useCallback closure stale 방지 — ref로 latest 값 사용
+      const prevParas = bodyParagraphsRef.current;
+      const clientMax = prevParas.length;
+      const paragraphCount = Math.max(DEFAULT_PARA, maxIdx + 1, clientMax);
       const paras: BodyParagraph[] = [];
       for (let i = 0; i < paragraphCount; i++) {
         const list = bodyDraftsByIdx[i] ?? [];
         const last = list[list.length - 1];
-        paras.push({
-          idx: i,
-          content: last?.content ?? '',
-          committed: bodyCommitIdx.has(i),
-        });
+        const serverContent = last?.content ?? '';
+        const clientContent = prevParas[i]?.content ?? '';
+        // 서버 draft가 비어있고 client에 미저장 텍스트가 있으면 client 우선
+        // 단, committed면 항상 서버 우선
+        const isCommitted = bodyCommitIdx.has(i);
+        const content =
+          isCommitted || serverContent.length > 0 ? serverContent : clientContent;
+        paras.push({ idx: i, content, committed: isCommitted });
       }
       setBodyParagraphs(paras);
 
@@ -257,6 +268,19 @@ export default function WritePage({
       setLoading(false);
     }
   }, [sessionId, router]);
+
+  // 가벼운 새로고침 — 본론 textarea 텍스트는 안 건드리고 slots만 업데이트
+  // (도전자 입장 후 owner 반영 등 클라이언트 미저장 데이터 보존 시 사용)
+  const refreshSlots = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}`);
+      const data = await res.json();
+      if (!res.ok) return;
+      setState((prev) => (prev ? { ...prev, slots: data.slots ?? prev.slots } : prev));
+    } catch {
+      // ignore
+    }
+  }, [sessionId]);
 
   useEffect(() => {
     fetchState();
@@ -847,9 +871,24 @@ export default function WritePage({
                   helpRemainingByIdx={helpRemainingByBodyIdx}
                   teamMode={teamMode}
                   ownerNameByIdx={ownerByIdx}
-                  onChallenge={(idx) =>
-                    setChallengeSlot({ phase: 'body', paragraphIdx: idx })
-                  }
+                  onChallenge={async (idx) => {
+                    // 도전자 입장 전, 다른 본론 paragraph의 미저장 텍스트를 모두 강제 저장
+                    // (auto-save 폐기 후 fetchState/refreshSlots에서 lost 방지)
+                    for (const p of bodyParagraphs) {
+                      if (
+                        p.idx !== idx &&
+                        !p.committed &&
+                        p.content.trim().length > 0
+                      ) {
+                        try {
+                          await flushAutosave(undefined, 'body', p.idx);
+                        } catch {
+                          // ignore — 저장 실패해도 모달은 띄움
+                        }
+                      }
+                    }
+                    setChallengeSlot({ phase: 'body', paragraphIdx: idx });
+                  }}
                 />
               );
             })()}
@@ -1053,7 +1092,8 @@ export default function WritePage({
         onClose={() => setChallengeSlot(null)}
         onConfirmed={() => {
           setChallengeSlot(null);
-          fetchState(); // owner 반영을 위해 state 재조회
+          // 본론 미저장 텍스트 보존을 위해 무거운 fetchState 대신 slots만 refresh
+          refreshSlots();
         }}
       />
 
