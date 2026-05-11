@@ -231,7 +231,7 @@ export default function LobbyPage() {
         {/* 새 글쓰기 — progressive disclosure 폼 */}
         <form
           onSubmit={handleStart}
-          className="bg-white rounded-3xl shadow-md border-2 border-amber-100 p-6 mb-5 fade-in"
+          className="bg-white rounded-3xl shadow-md border-2 border-amber-100 px-4 sm:px-5 py-6 mb-5 fade-in"
         >
           <div className="flex items-center justify-between mb-1">
             <h2 className="font-display text-2xl text-stone-800 flex items-center gap-2">
@@ -401,7 +401,7 @@ export default function LobbyPage() {
 
         {/* 최근 세션 */}
         {recentSessions.length > 0 && (
-          <section className="bg-white rounded-3xl shadow-md border-2 border-sky-100 p-5 mb-5 fade-in">
+          <section className="bg-white rounded-3xl shadow-md border-2 border-sky-100 px-4 sm:px-5 py-5 mb-5 fade-in">
             <h3 className="text-sm font-bold text-stone-500 uppercase tracking-wide mb-3">
               이 기기에서 최근에 쓴 글
             </h3>
