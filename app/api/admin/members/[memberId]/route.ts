@@ -7,6 +7,7 @@ interface PatchInput {
   nickname?: string | null;
   grade?: number;
   status?: V3MemberStatus;
+  rankOptIn?: boolean;
 }
 
 // PATCH /api/admin/members/[memberId] — 회원 정보/상태 갱신
@@ -45,6 +46,10 @@ export async function PATCH(
     }
     updates.push('status = ?');
     args.push(body.status);
+  }
+  if (body.rankOptIn !== undefined) {
+    updates.push('rank_opt_in = ?');
+    args.push(body.rankOptIn ? 1 : 0);
   }
   if (updates.length === 0) {
     return NextResponse.json({ error: 'no fields to update' }, { status: 400 });

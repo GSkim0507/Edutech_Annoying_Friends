@@ -430,8 +430,8 @@ export default function LobbyPage() {
           </div>
         )}
 
-        {/* 이어서 쓰기 — 하단 (읽기 쉬운 텍스트 버튼) */}
-        <div className="text-center mt-8">
+        {/* 이어서 쓰기 + 랭킹 — 하단 */}
+        <div className="text-center mt-8 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => {
@@ -443,6 +443,12 @@ export default function LobbyPage() {
           >
             📂 이전 글 이어서 쓰기
           </button>
+          <a
+            href="/rank"
+            className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-amber-200 bg-white hover:bg-amber-50 hover:border-amber-400 text-amber-700 font-bold text-base px-5 py-2.5 transition"
+          >
+            🏆 이번 주 랭킹
+          </a>
         </div>
 
         <footer className="text-center text-xs text-stone-400 mt-4">

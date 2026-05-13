@@ -30,6 +30,7 @@ export interface MemberRow {
   nickname: string | null;
   grade: number;
   status: V3MemberStatus;
+  rank_opt_in: number; // 0 (비공개), 1 (랭킹 공개)
   created_at: string;
 }
 

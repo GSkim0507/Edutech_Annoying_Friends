@@ -10,6 +10,7 @@ interface Member {
   nickname: string | null;
   grade: number;
   status: 'active' | 'pending' | 'archived';
+  rank_opt_in: number;
   created_at: string;
   session_count: number;
   slot_count: number;
@@ -130,6 +131,7 @@ export default function MembersPage() {
                   <th className="px-4 py-3 text-left font-bold text-stone-600">별명</th>
                   <th className="px-4 py-3 text-left font-bold text-stone-600">학년</th>
                   <th className="px-4 py-3 text-left font-bold text-stone-600">상태</th>
+                  <th className="px-4 py-3 text-center font-bold text-stone-600">랭킹</th>
                   <th className="px-4 py-3 text-right font-bold text-stone-600">세션 / 슬롯</th>
                   <th className="px-4 py-3 text-right font-bold text-stone-600">작업</th>
                 </tr>
@@ -157,6 +159,30 @@ export default function MembersPage() {
                             ? '대기'
                             : '보관'}
                       </span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        onClick={async () => {
+                          await fetch(`/api/admin/members/${m.member_id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ rankOptIn: !m.rank_opt_in }),
+                          });
+                          reload();
+                        }}
+                        className={`text-xs font-bold px-2 py-1 rounded-full ${
+                          m.rank_opt_in
+                            ? 'bg-amber-100 text-amber-700 hover:bg-amber-200'
+                            : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
+                        }`}
+                        title={
+                          m.rank_opt_in
+                            ? '랭킹 공개 중 — 클릭하면 비공개로'
+                            : '랭킹 비공개 — 클릭하면 공개로'
+                        }
+                      >
+                        {m.rank_opt_in ? '🏆 공개' : '🚫 비공개'}
+                      </button>
                     </td>
                     <td className="px-4 py-3 text-right text-stone-600">
                       {m.session_count} / {m.slot_count}

@@ -19,9 +19,11 @@ CREATE TABLE IF NOT EXISTS members (
   nickname TEXT,
   grade INTEGER NOT NULL,
   status TEXT NOT NULL,                             -- active | pending | archived
+  rank_opt_in INTEGER NOT NULL DEFAULT 0,           -- 0: 랭킹 비공개, 1: 공개
   created_at TEXT NOT NULL,
   CHECK (status IN ('active', 'pending', 'archived')),
-  CHECK (length(member_id) = 8)
+  CHECK (length(member_id) = 8),
+  CHECK (rank_opt_in IN (0, 1))
 );
 
 -- 한 편의 글 (개인/팀 통합)
