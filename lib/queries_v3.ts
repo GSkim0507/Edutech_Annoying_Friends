@@ -75,6 +75,23 @@ export async function listActiveMembers(): Promise<MemberRow[]> {
   return r.rows as unknown as MemberRow[];
 }
 
+/** 여러 member_id를 한 번에 조회 — Map 형태로 반환해서 lookup ergonomic. */
+export async function getMembersByIds(
+  ids: string[]
+): Promise<Map<string, MemberRow>> {
+  const map = new Map<string, MemberRow>();
+  if (ids.length === 0) return map;
+  const placeholders = ids.map(() => '?').join(',');
+  const r = await db.execute({
+    sql: `SELECT * FROM members WHERE member_id IN (${placeholders})`,
+    args: ids,
+  });
+  for (const row of r.rows as unknown as MemberRow[]) {
+    map.set(row.member_id, row);
+  }
+  return map;
+}
+
 export async function activateMember(memberId: string): Promise<void> {
   await db.execute({
     sql: `UPDATE members SET status = 'active' WHERE member_id = ?`,

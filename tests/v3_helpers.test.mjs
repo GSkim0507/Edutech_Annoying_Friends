@@ -57,7 +57,8 @@ describe('v3_helpers — getSessionOwner 분기', () => {
   test('owner_member_id가 있는 첫 slot을 반환', async () => {
     const db = await createTestDb();
     await db.execute(`
-      INSERT INTO members VALUES ('20260001', '시아', NULL, 5, 'active', datetime('now'))
+      INSERT INTO members(member_id, real_name, nickname, grade, status, created_at)
+      VALUES ('20260001', '시아', NULL, 5, 'active', datetime('now'))
     `);
     await db.execute(`
       INSERT INTO work_session(id, mode, team_kind, topic, status, started_at, last_updated)
@@ -100,7 +101,8 @@ describe('queries_v3 — findOrCreateSlot 분기', () => {
   test('이미 있는 슬롯은 새로 만들지 않음', async () => {
     const db = await createTestDb();
     await db.execute(`
-      INSERT INTO members VALUES ('20260001', '시아', NULL, 5, 'active', datetime('now'))
+      INSERT INTO members(member_id, real_name, nickname, grade, status, created_at)
+      VALUES ('20260001', '시아', NULL, 5, 'active', datetime('now'))
     `);
     await db.execute(`
       INSERT INTO work_session(id, mode, team_kind, topic, status, started_at, last_updated)

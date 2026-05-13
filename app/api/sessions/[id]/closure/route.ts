@@ -13,8 +13,9 @@ import {
 } from '@/lib/queries_v3';
 import { getSessionOwner } from '@/lib/v3_helpers';
 import { buildClosurePrompt } from '@/lib/persona';
-import { callClaude } from '@/lib/claude';
+import { callClaudeWithRetry } from '@/lib/llm_call';
 import { parseClosureResponse } from '@/lib/closure';
+import { notFound, badRequest, conflict } from '@/lib/api_response';
 
 interface ClosureBody {
   apiKey: string;
@@ -29,9 +30,7 @@ export async function POST(
 ) {
   const { id } = await params;
   const session = await getWorkSession(id);
-  if (!session) {
-    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-  }
+  if (!session) return notFound('Session not found');
 
   const teamMode = (session as { team_kind?: string }).team_kind === 'team';
 
@@ -45,36 +44,21 @@ export async function POST(
   try {
     body = (await request.json()) as ClosureBody;
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return badRequest('Invalid JSON body');
   }
 
   const apiKey = body.apiKey?.trim() || process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    return NextResponse.json(
-      { error: 'Claude API 키가 설정되지 않았습니다 (서버 환경변수 + 클라이언트 입력 모두 비어있음).' },
-      { status: 400 }
-    );
+    return badRequest('Claude API 키가 설정되지 않았습니다 (서버 환경변수 + 클라이언트 입력 모두 비어있음).');
   }
 
   if (session.current_phase !== 'done' && session.current_phase !== 'title') {
-    return NextResponse.json(
-      {
-        error:
-          '제목까지 확정한 후에 closure를 생성할 수 있습니다. (현재 phase: ' +
-          session.current_phase +
-          ')',
-      },
-      { status: 409 }
-    );
+    return conflict(`제목까지 확정한 후에 closure를 생성할 수 있습니다. (현재 phase: ${session.current_phase})`);
   }
 
-  // owner 정보 도출
   const ownerMemberId = await getSessionOwner(id);
   if (!ownerMemberId) {
-    return NextResponse.json(
-      { error: '세션에 owner가 없습니다. 회원 매핑 후 재시도하세요.' },
-      { status: 400 }
-    );
+    return badRequest('세션에 owner가 없습니다. 회원 매핑 후 재시도하세요.');
   }
 
   const ownerRow = await db.execute({
@@ -235,7 +219,8 @@ async function runClosureLLM(prompt: string, apiKey: string) {
     const userMsg = reinforce
       ? '직전 응답이 형식을 어겼어. 반드시 ```json 코드 블록 안에 명세된 모든 필드를 채운 JSON 하나만 답해. 코드 블록 밖에는 어떤 글자도 쓰지 마.'
       : '위 글에 대한 너의 closure를 위 형식대로 JSON으로 답해 줘.';
-    return await callClaude({
+    // callClaudeWithRetry — 5xx/transient 에러는 exponential backoff로 자동 재시도
+    return await callClaudeWithRetry({
       apiKey,
       systemPrompt: prompt,
       messages: [{ role: 'user', content: userMsg }],

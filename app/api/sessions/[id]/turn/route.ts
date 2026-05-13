@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import {
   getWorkSession,
   findOrCreateSlot,
-  findSlot,
   getLatestDraftAtCoord,
   getCommittedDraftAtCoord,
   getCommittedBodyParagraphs,
@@ -16,13 +15,15 @@ import {
   touchWorkSession,
 } from '@/lib/queries_v3';
 import { getSessionOwner } from '@/lib/v3_helpers';
+import { assertTeamSlotOwned } from '@/lib/slot_guard';
 import { buildSystemPrompt } from '@/lib/persona';
 import {
   calibrate,
   computeResponseComplexity,
   computeLexicalDiversity,
 } from '@/lib/calibrator';
-import { callClaude, evaluateDraft, type ChatMessage } from '@/lib/claude';
+import { evaluateDraft, type ChatMessage } from '@/lib/claude';
+import { callClaudeWithRetry } from '@/lib/llm_call';
 import type {
   Tone,
   Domain,
@@ -133,16 +134,13 @@ export async function POST(
   const slotPhase = phase as V3SlotPhase;
   const slotParaIdx = phase === 'body' ? paragraphIdx : 0;
 
-  // 팀모드: owner 없는 슬롯에 턴 추가 금지
-  if ((session as { team_kind?: string }).team_kind === 'team') {
-    const existing = await findSlot(id, slotPhase, slotParaIdx);
-    if (!existing || !existing.owner_member_id) {
-      return NextResponse.json(
-        { error: '아직 도전자 입장 안 했어. 먼저 누가 쓸지 골라줘!' },
-        { status: 409 }
-      );
-    }
-  }
+  // 팀모드: 도전자 입장 안 됐으면 거부 (assertTeamSlotOwned)
+  const guard = await assertTeamSlotOwned(
+    session as { id: string; team_kind?: 'solo' | 'team' } as Parameters<typeof assertTeamSlotOwned>[0],
+    slotPhase,
+    slotParaIdx
+  );
+  if (!guard.ok) return guard.response;
 
   const owner = await getSessionOwner(id);
   const slot = await findOrCreateSlot(id, slotPhase, slotParaIdx, owner);
@@ -324,7 +322,7 @@ export async function POST(
 
   let assistantMessage: string;
   try {
-    assistantMessage = await callClaude({
+    assistantMessage = await callClaudeWithRetry({
       apiKey,
       systemPrompt,
       messages,
