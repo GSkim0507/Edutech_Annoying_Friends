@@ -235,7 +235,17 @@ export default function AdminDashboard() {
                         )}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
-                        {s.persuasion_pct !== null ? `${s.persuasion_pct}%` : '—'}
+                        {s.persuasion_pct !== null ? (
+                          <Link
+                            href={`/result/${s.id}?from=admin`}
+                            className="inline-flex items-center gap-1 text-amber-700 hover:text-amber-800 font-bold hover:underline"
+                            title="결과 화면 열기"
+                          >
+                            {s.persuasion_pct}% 🎯
+                          </Link>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-xs text-slate-500">
                         {formatDate(s.last_updated)}

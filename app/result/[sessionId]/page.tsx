@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, use } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type {
   SessionRow,
   DraftRow,
@@ -76,6 +76,8 @@ export default function ResultPage({
 }) {
   const { sessionId } = use(params);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const fromAdmin = searchParams.get('from') === 'admin';
   const [data, setData] = useState<SessionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -420,14 +422,33 @@ export default function ResultPage({
           </a>
         </section>
 
-        <div className="text-center">
-          <button
-            type="button"
-            onClick={() => router.push('/')}
-            className="text-sm text-stone-500 hover:text-stone-800 underline"
-          >
-            로비로 돌아가기
-          </button>
+        <div className="text-center space-x-4">
+          {fromAdmin ? (
+            <>
+              <button
+                type="button"
+                onClick={() => router.push(`/admin/sessions/${sessionId}`)}
+                className="text-sm text-amber-700 hover:text-amber-900 font-bold underline"
+              >
+                ← 관리자 세션 상세로
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/admin')}
+                className="text-sm text-stone-500 hover:text-stone-800 underline"
+              >
+                관리자 세션 목록
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => router.push('/')}
+              className="text-sm text-stone-500 hover:text-stone-800 underline"
+            >
+              로비로 돌아가기
+            </button>
+          )}
         </div>
       </div>
     </main>

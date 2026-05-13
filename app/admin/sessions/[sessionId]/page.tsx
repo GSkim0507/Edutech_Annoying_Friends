@@ -87,13 +87,23 @@ export default function AdminSessionDetail({
               {session.id}
             </div>
           </div>
-          <a
-            href={`/api/sessions/${session.id}/export`}
-            download
-            className="text-xs px-3 py-2 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
-          >
-            📥 JSON 내보내기
-          </a>
+          <div className="flex gap-2">
+            {session.status === 'completed' && (
+              <Link
+                href={`/result/${session.id}?from=admin`}
+                className="text-xs px-3 py-2 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold"
+              >
+                🎯 결과 화면 보기
+              </Link>
+            )}
+            <a
+              href={`/api/sessions/${session.id}/export`}
+              download
+              className="text-xs px-3 py-2 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
+            >
+              📥 JSON 내보내기
+            </a>
+          </div>
         </header>
 
         {/* 메타 */}
