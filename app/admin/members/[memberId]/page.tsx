@@ -34,6 +34,25 @@ interface Member {
   grade: number;
 }
 
+interface SessionSummary {
+  id: string;
+  mode: string;
+  focus_part: string | null;
+  team_kind: 'solo' | 'team';
+  topic: string;
+  title: string | null;
+  status: string;
+  current_phase: string | null;
+  started_at: string;
+  last_updated: string;
+  owned_slot_count: number;
+  total_slot_count: number;
+  my_closure_type: string | null;
+  my_persuasion_pct: number | null;
+  my_agent_message: string | null;
+  team_aggregate_pct: number | null;
+}
+
 export default function MemberDetailPage({
   params,
 }: {
@@ -42,6 +61,7 @@ export default function MemberDetailPage({
   const { memberId } = use(params);
   const [member, setMember] = useState<Member | null>(null);
   const [weekly, setWeekly] = useState<WeeklyAggregate[]>([]);
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,12 +69,14 @@ export default function MemberDetailPage({
     let cancelled = false;
     (async () => {
       try {
-        const [memRes, weeklyRes] = await Promise.all([
+        const [memRes, weeklyRes, sessionsRes] = await Promise.all([
           fetch(`/api/sessions/dummy/members?ids=${memberId}`),
           fetch(`/api/admin/members/${memberId}/weekly`),
+          fetch(`/api/admin/members/${memberId}/sessions`),
         ]);
         const memData = await memRes.json();
         const weeklyData = await weeklyRes.json();
+        const sessionsData = await sessionsRes.json();
         if (cancelled) return;
         if (Array.isArray(memData.members) && memData.members.length > 0) {
           const m = memData.members[0];
@@ -66,6 +88,7 @@ export default function MemberDetailPage({
           });
         }
         setWeekly(weeklyData.weekly ?? []);
+        setSessions(sessionsData.sessions ?? []);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -122,10 +145,15 @@ export default function MemberDetailPage({
 
         {loading ? (
           <div className="text-center text-stone-400 py-12">불러오는 중...</div>
-        ) : weekly.length === 0 ? (
+        ) : weekly.length === 0 && sessions.length === 0 ? (
           <div className="text-center text-stone-400 py-12">활동 기록이 없습니다.</div>
         ) : (
           <div className="space-y-4">
+            {/* 세션 리스트 — 개인 vs 팀 분리 */}
+            {sessions.length > 0 && (
+              <SessionsCard sessions={sessions} memberName={member?.real_name ?? memberId} />
+            )}
+
             <div className="bg-white rounded-2xl border-2 border-stone-200 p-5 shadow-sm">
               <h2 className="text-lg font-bold text-stone-800 mb-3">주차별 활동</h2>
               <div className="overflow-x-auto">
@@ -257,6 +285,142 @@ export default function MemberDetailPage({
           </div>
         )}
       </main>
+    </div>
+  );
+}
+
+// ─── 세션 카드 — 개인 / 팀 분리 ───
+function SessionsCard({
+  sessions,
+  memberName,
+}: {
+  sessions: SessionSummary[];
+  memberName: string;
+}) {
+  const soloSessions = sessions.filter((s) => s.team_kind === 'solo');
+  const teamSessions = sessions.filter((s) => s.team_kind === 'team');
+
+  function modeLabel(s: SessionSummary): string {
+    if (s.mode === 'focused') {
+      const part =
+        s.focus_part === 'intro'
+          ? '서론'
+          : s.focus_part === 'body'
+            ? '본론'
+            : s.focus_part === 'conclusion'
+              ? '결론'
+              : s.focus_part;
+      return `골라서 연습 · ${part ?? ''}`;
+    }
+    return '전체 글쓰기';
+  }
+
+  return (
+    <div className="bg-white rounded-2xl border-2 border-stone-200 p-5 shadow-sm">
+      <h2 className="text-lg font-bold text-stone-800 mb-1">
+        {memberName} 학생 세션 ({sessions.length}건)
+      </h2>
+      <p className="text-xs text-stone-500 mb-4">
+        본인이 작성한 슬롯만 집계. 팀 세션은 본인 part 평가만 표시.
+      </p>
+
+      {soloSessions.length > 0 && (
+        <section className="mb-5">
+          <h3 className="text-sm font-bold text-stone-600 uppercase tracking-wide mb-2">
+            🧑 개인 활동 ({soloSessions.length})
+          </h3>
+          <SessionTable sessions={soloSessions} modeLabel={modeLabel} variant="solo" />
+        </section>
+      )}
+
+      {teamSessions.length > 0 && (
+        <section>
+          <h3 className="text-sm font-bold text-stone-600 uppercase tracking-wide mb-2">
+            👥 팀 활동 ({teamSessions.length})
+          </h3>
+          <SessionTable sessions={teamSessions} modeLabel={modeLabel} variant="team" />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function SessionTable({
+  sessions,
+  modeLabel,
+  variant,
+}: {
+  sessions: SessionSummary[];
+  modeLabel: (s: SessionSummary) => string;
+  variant: 'solo' | 'team';
+}) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-stone-200">
+      <table className="w-full text-sm">
+        <thead className="bg-stone-50 border-b border-stone-200">
+          <tr>
+            <th className="px-3 py-2 text-left font-bold text-stone-600">주제</th>
+            <th className="px-3 py-2 text-left font-bold text-stone-600">모드</th>
+            <th className="px-3 py-2 text-right font-bold text-stone-600">
+              {variant === 'team' ? '본인 슬롯' : '슬롯'}
+            </th>
+            <th className="px-3 py-2 text-right font-bold text-stone-600">
+              {variant === 'team' ? '본인 평가' : '평가'}
+            </th>
+            {variant === 'team' && (
+              <th className="px-3 py-2 text-right font-bold text-stone-600">
+                팀 평균
+              </th>
+            )}
+            <th className="px-3 py-2 text-right font-bold text-stone-600">날짜</th>
+            <th className="px-3 py-2 text-right font-bold text-stone-600"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {sessions.map((s) => (
+            <tr key={s.id} className="border-b border-stone-100 hover:bg-stone-50">
+              <td className="px-3 py-2 max-w-xs truncate text-stone-800" title={s.topic}>
+                {s.topic}
+              </td>
+              <td className="px-3 py-2 text-xs text-stone-600">{modeLabel(s)}</td>
+              <td className="px-3 py-2 text-right text-stone-700 tabular-nums">
+                {variant === 'team'
+                  ? `${s.owned_slot_count} / ${s.total_slot_count}`
+                  : s.total_slot_count}
+              </td>
+              <td className="px-3 py-2 text-right font-bold text-stone-800 tabular-nums">
+                {s.my_persuasion_pct !== null ? `${s.my_persuasion_pct}%` : '—'}
+              </td>
+              {variant === 'team' && (
+                <td className="px-3 py-2 text-right text-stone-500 tabular-nums">
+                  {s.team_aggregate_pct !== null
+                    ? `${s.team_aggregate_pct}%`
+                    : '—'}
+                </td>
+              )}
+              <td className="px-3 py-2 text-right text-xs text-stone-500 whitespace-nowrap">
+                {s.started_at.slice(0, 10)}
+              </td>
+              <td className="px-3 py-2 text-right space-x-2">
+                <Link
+                  href={`/admin/sessions/${s.id}`}
+                  className="text-xs text-stone-500 hover:text-stone-800"
+                >
+                  상세
+                </Link>
+                {s.status === 'completed' && (
+                  <Link
+                    href={`/result/${s.id}?from=admin`}
+                    className="text-xs text-amber-700 hover:text-amber-900 font-bold"
+                  >
+                    결과 🎯
+                  </Link>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
