@@ -28,11 +28,13 @@ export interface BodyParagraphListProps {
   teamMode?: boolean;
   /** 팀모드: 비할당 문단에 "도전자 입장" 버튼 클릭 콜백 */
   onChallenge?: (idx: number) => void;
+  /** 본론 문단 최대 개수 (default 5, focused 모드면 사실상 무제한) */
+  maxParagraphs?: number;
 }
 
-// 본론 최소 1문단 (페널티 적용), 정석 3문단, 최대 5문단
+// 본론 최소 1문단 (페널티 적용), 정석 3문단, 최대는 기본 5 (focused 모드는 무제한)
 const MIN_PARAGRAPHS = 1;
-const MAX_PARAGRAPHS = 5;
+const DEFAULT_MAX_PARAGRAPHS = 5;
 const HELP_PER_PARAGRAPH = 2;
 
 export default function BodyParagraphList({
@@ -48,6 +50,7 @@ export default function BodyParagraphList({
   ownerNameByIdx,
   teamMode = false,
   onChallenge,
+  maxParagraphs = DEFAULT_MAX_PARAGRAPHS,
 }: BodyParagraphListProps) {
   const refs = useRef<(HTMLTextAreaElement | null)[]>([]);
 
@@ -58,7 +61,8 @@ export default function BodyParagraphList({
     }
   }, [paragraphs.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const canAdd = paragraphs.length < MAX_PARAGRAPHS;
+  const unlimited = maxParagraphs >= 99;
+  const canAdd = unlimited || paragraphs.length < maxParagraphs;
   const canRemove = paragraphs.length > MIN_PARAGRAPHS;
 
   return (
@@ -219,12 +223,12 @@ export default function BodyParagraphList({
           onClick={onAdd}
           className="w-full py-3.5 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/50 hover:bg-amber-100 text-amber-700 font-bold text-base transition hover:scale-[1.01] disabled:opacity-50"
         >
-          + 본론 문단 추가 (최대 {MAX_PARAGRAPHS}문단)
+          + 본론 문단 추가{unlimited ? '' : ` (최대 ${maxParagraphs}문단)`}
         </button>
       )}
-      {!canAdd && (
+      {!canAdd && !unlimited && (
         <div className="text-center text-xs text-stone-400 py-2">
-          본론은 최대 {MAX_PARAGRAPHS}문단까지 가능해.
+          본론은 최대 {maxParagraphs}문단까지 가능해.
         </div>
       )}
       <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">

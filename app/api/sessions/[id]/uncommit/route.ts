@@ -45,8 +45,8 @@ export async function POST(
     return NextResponse.json({ error: 'Invalid phase' }, { status: 400 });
   }
   const paragraphIdx = Number(body.paragraphIdx ?? 0);
-  if (!Number.isInteger(paragraphIdx) || paragraphIdx < 0 || paragraphIdx > 4) {
-    return NextResponse.json({ error: 'Invalid paragraphIdx (0~4)' }, { status: 400 });
+  if (!Number.isInteger(paragraphIdx) || paragraphIdx < 0 || paragraphIdx > 99) {
+    return NextResponse.json({ error: 'Invalid paragraphIdx (0~99)' }, { status: 400 });
   }
 
   const slot = await findSlot(id, body.phase, paragraphIdx);

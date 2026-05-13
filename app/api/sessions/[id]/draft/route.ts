@@ -52,8 +52,8 @@ export async function POST(
   }
 
   const paragraphIdx = Number(body.paragraphIdx ?? 0);
-  if (!Number.isInteger(paragraphIdx) || paragraphIdx < 0 || paragraphIdx > 4) {
-    return NextResponse.json({ error: 'Invalid paragraphIdx (0~4)' }, { status: 400 });
+  if (!Number.isInteger(paragraphIdx) || paragraphIdx < 0 || paragraphIdx > 99) {
+    return NextResponse.json({ error: 'Invalid paragraphIdx (0~99)' }, { status: 400 });
   }
 
   // 팀모드: owner 없는 슬롯에 저장 금지 — 도전자 입장 강제

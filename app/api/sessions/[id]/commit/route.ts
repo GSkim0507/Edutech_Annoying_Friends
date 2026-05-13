@@ -82,8 +82,8 @@ export async function POST(
       );
     }
   } else {
-    if (!Number.isInteger(paragraphIdx) || paragraphIdx < 0 || paragraphIdx > 4) {
-      return NextResponse.json({ error: 'Invalid paragraphIdx (0~4)' }, { status: 400 });
+    if (!Number.isInteger(paragraphIdx) || paragraphIdx < 0 || paragraphIdx > 99) {
+      return NextResponse.json({ error: 'Invalid paragraphIdx (0~99)' }, { status: 400 });
     }
     const latest = await getLatestDraftAtCoord(id, phase, paragraphIdx);
     if (!latest || !latest.content.trim()) {

@@ -387,8 +387,11 @@ export default function WritePage({
   }
 
   function handleBodyAdd() {
+    // focused 모드는 사실상 무제한, 전체모드는 MAX_PARA(5)
+    const isFocused = (state?.session as { mode?: string })?.mode === 'focused';
+    const maxForMode = isFocused ? 99 : MAX_PARA;
     setBodyParagraphs((prev) =>
-      prev.length >= MAX_PARA
+      prev.length >= maxForMode
         ? prev
         : [...prev, { idx: prev.length, content: '', committed: false }]
     );
@@ -902,6 +905,11 @@ export default function WritePage({
                   helpRemainingByIdx={helpRemainingByBodyIdx}
                   teamMode={teamMode}
                   ownerNameByIdx={ownerByIdx}
+                  maxParagraphs={
+                    (state.session as { mode?: string }).mode === 'focused'
+                      ? 99
+                      : MAX_PARA
+                  }
                   onChallenge={async (idx) => {
                     // 도전자 입장 전, 다른 본론 paragraph의 미저장 텍스트를 모두 강제 저장
                     // (auto-save 폐기 후 fetchState/refreshSlots에서 lost 방지)
