@@ -27,9 +27,9 @@ interface ActiveMember {
   displayName: string;
 }
 
+// R2: '처음 보는 친구' 분기 제거 — 회원은 관리자 사전 등록 후에만 선택 가능
 type PersonSlot =
   | { kind: 'existing'; memberId: string; displayName: string; grade: number }
-  | { kind: 'new'; name: string; grade: number }
   | { kind: 'empty' };
 
 export default function LobbyPage() {
@@ -113,12 +113,10 @@ export default function LobbyPage() {
 
   function extractName(slot: PersonSlot): string {
     if (slot.kind === 'existing') return slot.displayName;
-    if (slot.kind === 'new') return slot.name.trim();
     return '';
   }
   function extractGrade(slot: PersonSlot, fallback: number): number {
     if (slot.kind === 'existing') return slot.grade;
-    if (slot.kind === 'new') return slot.grade;
     return fallback;
   }
 
@@ -328,7 +326,6 @@ export default function LobbyPage() {
                     m.kind === 'existing'
                 )
                 .map((m) => m.memberId)}
-              showGradePicker={true}
             />
 
             {teamKind === 'team' && (
@@ -356,8 +353,6 @@ export default function LobbyPage() {
                         )
                         .map((s) => s.memberId),
                     ]}
-                    showGradePicker={false}
-                    defaultGrade={leaderGrade}
                   />
                 ))}
                 <button
@@ -575,7 +570,7 @@ function ChoiceCard({
   );
 }
 
-// ─── 사람 선택 (팀장/팀원/혼자 공용) ───
+// ─── 사람 선택 (혼자/팀 공용) — R2: active 회원만, '처음 보는 친구' 옵션 제거 ───
 function PersonRow({
   label,
   slot,
@@ -583,8 +578,6 @@ function PersonRow({
   onRemove,
   activeMembers,
   excludeMemberIds,
-  showGradePicker,
-  defaultGrade = 5,
 }: {
   label: string;
   slot: PersonSlot;
@@ -592,8 +585,6 @@ function PersonRow({
   onRemove?: () => void;
   activeMembers: ActiveMember[];
   excludeMemberIds: string[];
-  showGradePicker: boolean;
-  defaultGrade?: number;
 }) {
   const available = activeMembers.filter(
     (m) => !excludeMemberIds.includes(m.memberId)
@@ -602,27 +593,20 @@ function PersonRow({
   function handleSelectChange(value: string) {
     if (value === '') {
       onChange({ kind: 'empty' });
-    } else if (value === '__new__') {
-      onChange({ kind: 'new', name: '', grade: defaultGrade });
-    } else {
-      const m = activeMembers.find((mm) => mm.memberId === value);
-      if (m) {
-        onChange({
-          kind: 'existing',
-          memberId: m.memberId,
-          displayName: m.displayName,
-          grade: m.grade,
-        });
-      }
+      return;
+    }
+    const m = activeMembers.find((mm) => mm.memberId === value);
+    if (m) {
+      onChange({
+        kind: 'existing',
+        memberId: m.memberId,
+        displayName: m.displayName,
+        grade: m.grade,
+      });
     }
   }
 
-  const selectedValue =
-    slot.kind === 'existing'
-      ? slot.memberId
-      : slot.kind === 'new'
-        ? '__new__'
-        : '';
+  const selectedValue = slot.kind === 'existing' ? slot.memberId : '';
 
   return (
     <div className="rounded-2xl border-2 border-stone-200 bg-stone-50/60 p-4">
@@ -652,45 +636,18 @@ function PersonRow({
             {m.grade}학년
           </option>
         ))}
-        <option value="__new__">✏️ 처음 보는 친구</option>
       </select>
-
-      {slot.kind === 'new' && (
-        <div className="mt-3 space-y-2 rounded-xl bg-white border border-stone-200 p-3">
-          <input
-            type="text"
-            value={slot.name}
-            onChange={(e) => onChange({ ...slot, name: e.target.value })}
-            placeholder="이름 또는 별명"
-            maxLength={20}
-            className="w-full rounded-xl border-2 border-stone-200 px-4 py-3 text-base focus:outline-none focus:border-amber-400"
-            autoFocus
-          />
-          {showGradePicker && (
-            <div className="grid grid-cols-3 gap-2">
-              {[4, 5, 6].map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => onChange({ ...slot, grade: g })}
-                  className={`py-2.5 rounded-xl text-base font-bold border-2 transition ${
-                    slot.grade === g
-                      ? 'bg-amber-400 border-amber-500 text-white shadow-sm'
-                      : 'bg-white border-stone-200 text-stone-600 hover:border-amber-300'
-                  }`}
-                >
-                  {g}학년
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
       {slot.kind === 'existing' && (
         <div className="mt-3 text-sm text-emerald-600 font-bold">
           ✓ {slot.displayName} · {slot.grade}학년
         </div>
+      )}
+
+      {available.length === 0 && slot.kind !== 'existing' && (
+        <p className="mt-3 text-xs text-stone-500 leading-relaxed">
+          💡 명단에 사용 가능한 친구가 없어. 선생님께 본인 등록 요청해줘!
+        </p>
       )}
     </div>
   );

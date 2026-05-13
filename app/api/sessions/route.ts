@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 import { db, now } from '@/lib/db';
-import { resolveMemberByPersona, scaffoldSlotsForSession } from '@/lib/v3_helpers';
+import {
+  resolveMemberByPersona,
+  scaffoldSlotsForSession,
+  UnknownMemberError,
+} from '@/lib/v3_helpers';
 import type { V3Mode, V3FocusPart, V3TeamKind } from '@/lib/types_v3';
 
 interface CreateSessionInput {
@@ -58,17 +62,49 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid teamKind' }, { status: 400 });
   }
 
-  // 1) 주 작성자 회원 매칭
-  const primaryMemberId = await resolveMemberByPersona(personaName.trim(), grade);
+  // 1) 주 작성자 회원 매칭 — 명단 외면 UnknownMemberError (사전 등록 강제)
+  let primaryMemberId: string;
+  try {
+    primaryMemberId = await resolveMemberByPersona(personaName.trim());
+  } catch (e) {
+    if (e instanceof UnknownMemberError) {
+      return NextResponse.json(
+        {
+          error: `명단에 ${e.personaName}이(가) 없어. 선생님께 본인 등록 요청해줘!`,
+          unknownName: e.personaName,
+        },
+        { status: 404 }
+      );
+    }
+    throw e;
+  }
 
-  // 1.1) 팀 멤버 자동 매칭/생성
+  // 1.1) 팀 멤버 매칭 (자동 생성 없음)
   const teamMemberIds: string[] = [primaryMemberId];
+  const unknownTeamNames: string[] = [];
   if (teamKind === 'team' && Array.isArray(body.teamMembers)) {
     for (const name of body.teamMembers) {
       if (!name?.trim()) continue;
-      const mid = await resolveMemberByPersona(name.trim(), grade);
-      if (!teamMemberIds.includes(mid)) teamMemberIds.push(mid);
+      try {
+        const mid = await resolveMemberByPersona(name.trim());
+        if (!teamMemberIds.includes(mid)) teamMemberIds.push(mid);
+      } catch (e) {
+        if (e instanceof UnknownMemberError) {
+          unknownTeamNames.push(e.personaName);
+        } else {
+          throw e;
+        }
+      }
     }
+  }
+  if (unknownTeamNames.length > 0) {
+    return NextResponse.json(
+      {
+        error: `명단에 없는 친구: ${unknownTeamNames.join(', ')}. 선생님께 등록 요청해줘!`,
+        unknownNames: unknownTeamNames,
+      },
+      { status: 404 }
+    );
   }
 
   // 2) work_session 생성
