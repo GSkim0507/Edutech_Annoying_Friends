@@ -190,6 +190,8 @@ export async function POST(
   let signals: Signals = {};
   let curriculumSignals: CurriculumSignals | null = null;
   let readyForNext = false;
+  let recognizedArgumentMethod:
+    | import('@/lib/argument_method_recognizer').RecognizedArgument | null = null;
 
   if (trigger === 'submit' && (latestDraftId !== null || isBodyAllMode)) {
     const evalDraftText = isBodyAllMode ? combinedDraftText : combinedDraftText;
@@ -242,6 +244,7 @@ export async function POST(
     nextDomain = calib.nextDomain;
     weakestViolationLabel = calib.weakestViolationLabel;
     readyForNext = calib.readyForNext;
+    recognizedArgumentMethod = calib.recognizedArgumentMethod;
   } else if (trigger === 'help') {
     // help는 calibrator 안 부름 — 직전 signals turn에서 tone 유지 + helpDomain → domain
     const lastSig = await getLatestSignalsTurn(id);
@@ -306,6 +309,7 @@ export async function POST(
     revisionIdx,
     previousVersion,
     readyForNext,
+    recognizedArgumentMethod,
   });
 
   const lastPriorStudent = priorStudentTurns[priorStudentTurns.length - 1];
