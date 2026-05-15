@@ -52,4 +52,17 @@ describe('recognizeArgumentMethod', () => {
     });
     assert.deepEqual(r, { label: '인과', appropriate: false, hint: 'two_option' });
   });
+
+  test('VALID_LABELS에 없는 label → null (LLM 오라벨 방어)', () => {
+    const r = recognizeArgumentMethod({
+      phase: 'body', paragraph_idx: 0,
+      topic_sentence_present: true,
+      argument_method_identifiable: true,
+      argument_method_label: '통계',
+      appropriateness_to_thesis: 0.9,
+      appropriateness_to_preceding: 0.8,
+      link_word_used: true,
+    });
+    assert.equal(r, null);
+  });
 });
