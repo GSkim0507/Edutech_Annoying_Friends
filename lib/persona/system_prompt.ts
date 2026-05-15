@@ -10,6 +10,8 @@ import {
   ACHIEVEMENT_STANDARDS,
   FIVE_DIMENSIONS,
 } from '../curriculum';
+import { buildArgumentHintLine } from './argument_hints';
+import type { RecognizedArgument } from '../argument_method_recognizer';
 
 // ──────────────────────────────────────────────────────────
 // 시스템 프롬프트 빌더 (v2: 게임 페르소나 + UX 라이팅 + preceding context)
@@ -32,6 +34,8 @@ export interface PersonaContext {
   previousVersion?: string | null;
   /** 학생 글이 충분히 됐을 때 친구가 다음으로 권유하도록 신호 */
   readyForNext?: boolean;
+  /** 본론 페이즈에서 인식된 논증 방법 — calibrator 출력. null이면 미주입. */
+  recognizedArgumentMethod?: RecognizedArgument | null;
 }
 
 const TONE_INSTRUCTION: Record<Tone, string> = {
@@ -142,6 +146,8 @@ export function buildSystemPrompt(ctx: PersonaContext): string {
 - 학생이 더 다듬고 싶어 해도 자유 — 이 권유는 *유도*이지 강요가 아니다.`;
   }
 
+  const argumentHintNote = buildArgumentHintLine(ctx.recognizedArgumentMethod ?? null);
+
   return `너는 한국 초등학생의 글쓰기를 함께 하는 "잘난척 까칠한 친구(The Annoying Friend)"이다.
 
 ## 너의 정체성
@@ -189,7 +195,7 @@ export function buildSystemPrompt(ctx: PersonaContext): string {
 - **어조 모드**: ${tone === 'less-annoying' ? '덜 깐깐한 (less-annoying)' : '깐깐한 (annoying)'}
   → ${TONE_INSTRUCTION[tone]}
 - **대응 영역**: ${domain === 'idea' ? '아이디어' : '글쓰기·논리'}
-  → ${DOMAIN_INSTRUCTION[domain]}${weakestNote}${helpOverride}${revisionNote}${readyForNextNote}${precedingSection}${
+  → ${DOMAIN_INSTRUCTION[domain]}${weakestNote}${helpOverride}${revisionNote}${readyForNextNote}${argumentHintNote}${precedingSection}${
     phase === 'title'
       ? `\n\n## 현재는 '제목 정하기' 페이즈
 - 학생이 글의 제목을 짓고 있다.
