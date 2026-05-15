@@ -13,6 +13,7 @@ import {
   insertStudentTurn,
   insertAssistantTurn,
   touchWorkSession,
+  getLatestAssistantTurnInSlot,
 } from '@/lib/queries_v3';
 import { getSessionOwner } from '@/lib/v3_helpers';
 import { assertTeamSlotOwned } from '@/lib/slot_guard';
@@ -146,6 +147,7 @@ export async function POST(
   const slot = await findOrCreateSlot(id, slotPhase, slotParaIdx, owner);
 
   const studentIdx = await nextTurnIdx(id);
+  const respondsToTurnId = await getLatestAssistantTurnInSlot(slot.id);
   const studentTurn = await insertStudentTurn({
     slotId: slot.id,
     idxInSession: studentIdx,
@@ -153,6 +155,7 @@ export async function POST(
     triggeredBy: trigger as 'submit' | 'help',
     helpDomain: trigger === 'help' ? (helpDomain ?? undefined) : undefined,
     relatedDraftId: latestDraftId,
+    respondsToTurnId,
   });
   const studentTurnId = studentTurn.id;
 
