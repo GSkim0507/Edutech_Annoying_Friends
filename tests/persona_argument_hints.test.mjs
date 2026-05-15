@@ -11,6 +11,7 @@ describe('buildArgumentHintLine', () => {
     const out = buildArgumentHintLine({ label: '예증', appropriate: true, hint: 'reinforce' });
     assert.match(out, /예증/);
     assert.match(out, /인정/);
+    assert.match(out, /다음 단계 권유/);
     assert.doesNotMatch(out, /두 가지 길/);
   });
 
