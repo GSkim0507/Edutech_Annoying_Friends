@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS turn (
   signals_json TEXT,                                -- assistant: 5평가요소
   curriculum_signals_json TEXT,                     -- assistant: 교육과정 신호
   weakest_violation_label TEXT,                     -- assistant: 가장 약한 평가요소
+  responds_to_turn_id INTEGER,                      -- 직전 assistant challenge에 응답하는 student turn이면 그 id (Pedagogy 2026-05-15)
   timestamp TEXT NOT NULL,
   CHECK (role IN ('student', 'assistant')),
   CHECK (triggered_by IN ('submit', 'help')),
@@ -116,10 +117,12 @@ CREATE TABLE IF NOT EXISTS turn (
   CHECK (tone IS NULL OR tone IN ('less-annoying', 'annoying')),
   CHECK (domain IS NULL OR domain IN ('idea', 'writing')),
   FOREIGN KEY (slot_id) REFERENCES slot(id) ON DELETE CASCADE,
-  FOREIGN KEY (related_draft_id) REFERENCES draft(id)
+  FOREIGN KEY (related_draft_id) REFERENCES draft(id),
+  FOREIGN KEY (responds_to_turn_id) REFERENCES turn(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_turn_slot ON turn(slot_id, idx_in_session);
+CREATE INDEX IF NOT EXISTS idx_turn_responds_to ON turn(responds_to_turn_id);
 
 -- AI 설득 결과 (개인/팀 통합)
 CREATE TABLE IF NOT EXISTS closure (
