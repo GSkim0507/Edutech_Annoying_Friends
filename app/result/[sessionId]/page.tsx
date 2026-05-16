@@ -13,6 +13,9 @@ import type {
   PhaseParagraphCommitRow,
 } from '@/lib/types';
 import FriendFace from '@/components/FriendFace';
+import { ArgumentMethodCard } from '@/components/result/ArgumentMethodCard';
+import { RebuttalChainCard, type RebuttalItem } from '@/components/result/RebuttalChainCard';
+import { DetailsEntryCard } from '@/components/result/DetailsEntryCard';
 
 interface PerMemberClosure {
   member_id: string | null;
@@ -150,6 +153,50 @@ export default function ResultPage({
     if (c) bodyParagraphs.push({ idx: i, content: c });
   }
 
+  // ─── 신규 카드용 파생 데이터 ───
+  const bodyParaArgs = (() => {
+    const out: { paragraphIdx: number; label: string | null }[] = [];
+    const seen = new Set<number>();
+    for (const t of data.turns) {
+      if (t.phase !== 'body' || t.role !== 'assistant' || t.triggered_by !== 'submit') continue;
+      const pidx = t.paragraph_idx ?? 0;
+      if (seen.has(pidx)) continue;
+      let label: string | null = null;
+      const raw = (t as unknown as { curriculum_signals_json?: string | null }).curriculum_signals_json;
+      if (raw) {
+        try {
+          const cur = JSON.parse(raw);
+          if (cur?.phase === 'body' && typeof cur.argument_method_label === 'string') {
+            label = cur.argument_method_label;
+          }
+        } catch { /* ignore */ }
+      }
+      out.push({ paragraphIdx: pidx, label });
+      seen.add(pidx);
+    }
+    return out.sort((a, b) => a.paragraphIdx - b.paragraphIdx);
+  })();
+
+  const rebuttalItems: RebuttalItem[] = (() => {
+    const list: RebuttalItem[] = [];
+    const bodyAssistant = data.turns
+      .filter((t) => t.phase === 'body' && t.role === 'assistant' && t.triggered_by === 'submit')
+      .map((t) => ({
+        label: (t as unknown as { weakest_violation_label?: string | null }).weakest_violation_label ?? null,
+      }));
+    for (let i = 0; i < bodyAssistant.length - 1; i++) {
+      const cur = bodyAssistant[i].label;
+      const next = bodyAssistant[i + 1].label;
+      if (!cur) continue;
+      let resolved: boolean | null = null;
+      if (next === null) resolved = null;
+      else if (next === cur) resolved = false;
+      else resolved = true;
+      list.push({ challenge: cur, resolved });
+    }
+    return list;
+  })();
+
   const closureMeta = closure ? CLOSURE_LABEL[closure.closure_type] : null;
   const rationale: ClosureRationale | null = closure
     ? (JSON.parse(closure.rationale_json) as ClosureRationale)
@@ -263,6 +310,8 @@ export default function ResultPage({
                     accent="border-amber-200 bg-amber-50"
                   />
                 </section>
+                <ArgumentMethodCard paragraphs={bodyParaArgs} />
+                <RebuttalChainCard items={rebuttalItems} />
               </>
             )}
 
@@ -395,6 +444,8 @@ export default function ResultPage({
             <DraftBlock label="결론" content={conclusion} />
           </article>
         </section>
+
+        <DetailsEntryCard sessionId={sessionId} />
 
         {/* 하단 Persuasion 훅 — 학생이 글을 다 읽고 마지막에 다시 본다 */}
         {closure && closureMeta && (
