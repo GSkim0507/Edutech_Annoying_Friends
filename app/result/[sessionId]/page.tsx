@@ -310,8 +310,6 @@ export default function ResultPage({
                     accent="border-amber-200 bg-amber-50"
                   />
                 </section>
-                <ArgumentMethodCard paragraphs={bodyParaArgs} />
-                <RebuttalChainCard items={rebuttalItems} />
               </>
             )}
 
@@ -380,6 +378,9 @@ export default function ResultPage({
                 </div>
               </section>
             )}
+
+            <ArgumentMethodCard paragraphs={bodyParaArgs} />
+            <RebuttalChainCard items={rebuttalItems} />
 
             {/* 호환: 예전 포맷 (3축 없는 경우) */}
             {!rationale?.structure_assessment &&
