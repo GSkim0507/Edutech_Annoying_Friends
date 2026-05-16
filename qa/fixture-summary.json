@@ -1,0 +1,24 @@
+[
+  {
+    "label": "qa-personal-full",
+    "desc": "개인 · 전체 글쓰기",
+    "path": "/Users/ks.kim/Downloads/학생 글쓰기 데이터_260510/세션__YqsDZGXS7j5_박재현_3.json",
+    "sessionId": "_YqsDZGXS7j5",
+    "status": "ALREADY_EXISTS"
+  },
+  {
+    "label": "qa-personal-focused",
+    "desc": "개인 · 부분 글쓰기",
+    "path": "/Users/ks.kim/Downloads/학생 글쓰기 데이터_260510/세션_eNtaeQMs9ida_김민준_3.json",
+    "sessionId": "eNtaeQMs9ida",
+    "status": "ALREADY_EXISTS"
+  },
+  {
+    "label": "qa-team-focused",
+    "desc": "팀 · 부분 글쓰기",
+    "path": "/Users/ks.kim/Downloads/세션_E8CzHj7f_w_T_오므라이스.json",
+    "sessionId": "E8CzHj7f_w_T",
+    "ownerMemberId": "20260012",
+    "status": "IMPORTED"
+  }
+]

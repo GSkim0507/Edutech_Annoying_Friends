@@ -5,10 +5,10 @@ import { notFound } from 'next/navigation';
 export default async function ReportPage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ sessionId: string }>;
 }) {
-  const { id } = await params;
-  const slots = await aggregateSessionReport(id);
+  const { sessionId } = await params;
+  const slots = await aggregateSessionReport(sessionId);
   if (!slots) notFound();
 
   return (
