@@ -1,0 +1,122 @@
+{
+  "schema": {
+    "turn_columns": [
+      "id",
+      "slot_id",
+      "idx_in_session",
+      "role",
+      "content",
+      "triggered_by",
+      "help_domain",
+      "related_draft_id",
+      "tone",
+      "domain",
+      "signals_json",
+      "curriculum_signals_json",
+      "weakest_violation_label",
+      "timestamp",
+      "responds_to_turn_id"
+    ],
+    "has_responds_to_turn_id": true,
+    "indexes": [
+      "idx_turn_responds_to",
+      "idx_turn_slot"
+    ]
+  },
+  "sessions": {
+    "_YqsDZGXS7j5": {
+      "exists": true,
+      "mode": "full",
+      "team_kind": "solo",
+      "status": "completed",
+      "current_phase": "done",
+      "topic": "피부색이나 겉모습 등으로 첫 인상을 빠르게 정할수록 좋다.",
+      "title": "피부나 겉모습으로 첫 인상을 정하지 말자!",
+      "total_turns": 14,
+      "committed_slots": 6
+    },
+    "eNtaeQMs9ida": {
+      "exists": true,
+      "mode": "full",
+      "team_kind": "solo",
+      "status": "completed",
+      "current_phase": "done",
+      "topic": "재판에 배심원들이 참여하는 것은 좋은 판결을 내리는 데 도움이 된다.",
+      "title": "여러개가 모여야지만 좋은 결과가 탄생한다.",
+      "total_turns": 12,
+      "committed_slots": 6
+    },
+    "E8CzHj7f_w_T": {
+      "exists": true,
+      "mode": "full",
+      "team_kind": "solo",
+      "status": "completed",
+      "current_phase": "done",
+      "topic": "소통과 공감으로 공동체 회복을 위한 효과적 실천 방안",
+      "title": ".",
+      "total_turns": 22,
+      "committed_slots": 8
+    }
+  },
+  "closures": {
+    "_YqsDZGXS7j5": [
+      {
+        "scope": "individual",
+        "member_id": "20260004",
+        "closure_type": "partial",
+        "persuasion_pct": 58,
+        "has_learner_summary": true,
+        "has_parent_summary": true,
+        "learner_summary_excerpt": "서론에서 주장을 한 문장으로 분명하게 밝힌 점, 그리고 린네라는 실제 인물의 사례를 근거로 든 점은 글의 설득력을 높여 줬어. 앞으로는 근거를 제시한 뒤 '왜 그게 주장과 연결되는…",
+        "parent_summary_excerpt": "자녀가 주장과 근거를 갖춘 논설문 구조를 스스로 완성했습니다. 가정에서 '네가 쓴 근거 중 가장 설득력 있다고 생각하는 게 뭐야, 그리고 왜 그렇게 생각해?'라고 짧게 대화해 보시…",
+        "structure_score": 68,
+        "content_score": 55,
+        "feedback_score": 50
+      }
+    ],
+    "eNtaeQMs9ida": [
+      {
+        "scope": "individual",
+        "member_id": "20260005",
+        "closure_type": "partial",
+        "persuasion_pct": 58,
+        "has_learner_summary": false,
+        "has_parent_summary": false,
+        "learner_summary_excerpt": null,
+        "parent_summary_excerpt": null,
+        "structure_score": 60,
+        "content_score": 55,
+        "feedback_score": 40
+      }
+    ],
+    "E8CzHj7f_w_T": [
+      {
+        "scope": "individual",
+        "member_id": "20260012",
+        "closure_type": "partial",
+        "persuasion_pct": 52,
+        "has_learner_summary": false,
+        "has_parent_summary": false,
+        "learner_summary_excerpt": null,
+        "parent_summary_excerpt": null,
+        "structure_score": 28,
+        "content_score": 58,
+        "feedback_score": 55
+      }
+    ]
+  },
+  "turns": {
+    "_YqsDZGXS7j5": {
+      "student_turns_with_responds_to": 0,
+      "student_turns_without_responds_to": 7
+    },
+    "eNtaeQMs9ida": {
+      "student_turns_with_responds_to": 0,
+      "student_turns_without_responds_to": 6
+    },
+    "E8CzHj7f_w_T": {
+      "student_turns_with_responds_to": 0,
+      "student_turns_without_responds_to": 11
+    }
+  }
+}
