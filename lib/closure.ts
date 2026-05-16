@@ -131,6 +131,14 @@ export function parseClosureResponse(rawText: string): ClosureResponseOutput {
     content_assessment: content,
     feedback_acceptance: feedback,
     persuasion_hook: persuasionHook,
+    learner_summary:
+      typeof rationaleObj.learner_summary === 'string'
+        ? rationaleObj.learner_summary.trim()
+        : '',
+    parent_summary:
+      typeof rationaleObj.parent_summary === 'string'
+        ? rationaleObj.parent_summary.trim()
+        : '',
     // 호환 필드 — 예전 포맷이 들어오면 그대로
     passed: asStringArray(rationaleObj.passed),
     failed: asStringArray(rationaleObj.failed),
