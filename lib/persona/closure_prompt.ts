@@ -83,6 +83,8 @@ ${rebuttalsAndResponses || '(반박 기록 없음)'}
     "content_assessment": { "score": 0~100, "comment": "", "passed": [], "failed": [] },
     "feedback_acceptance": { "score": 0~100, "comment": "", "passed": [], "failed": [] },
     "persuasion_hook": "이 부분에 대한 % 한 문장",
+    "learner_summary": "${memberLabel}이 쓴 부분에 대한 학습 요약 2-4문장.",
+    "parent_summary": "${memberLabel}의 보호자/교사께 드리는 한두 문장. 가정 연계 힌트 1개.",
     "reasoning": "왜 이 closure_type인지 1~2문장 내부 reasoning"
   }
 }
@@ -143,6 +145,8 @@ ${rebuttalsAndResponses || '(반박 기록 없음)'}
     "content_assessment": { "score": 0~100, "comment": "", "passed": [], "failed": [] },
     "feedback_acceptance": { "score": 0~100, "comment": "", "passed": [], "failed": [] },
     "persuasion_hook": "팀 글에 대한 % 한 문장",
+    "learner_summary": "학생용 학습 요약 3-5문장. 강점·보강점 종합. 학습체 어투. raw 점수·헌법 조항·신호 라벨 노출 금지. 비교 표현(또래·이전 자기) 금지.",
+    "parent_summary": "보호자께 드리는 2-3문장. 가정에서의 짧은 대화 제안 1개 포함. 등급·비교 표현 금지. 학생을 평가하기보다 가정 연계의 힌트를 준다.",
     "reasoning": "왜 이 closure_type인지 1~2문장"
   }
 }
@@ -231,6 +235,8 @@ ${rebuttalsAndResponses || '(반박 기록이 충분치 않음)'}
       "failed": []
     },
     "persuasion_hook": "결론적으로 나는 이 ${partLabel}에 N% 확신이 들었어. (한 문장)",
+    "learner_summary": "학생용 학습 요약 3-5문장. 강점·보강점 종합. 학습체 어투. raw 점수·헌법 조항·신호 라벨 노출 금지. 비교 표현(또래·이전 자기) 금지.",
+    "parent_summary": "보호자께 드리는 2-3문장. 가정에서의 짧은 대화 제안 1개 포함. 등급·비교 표현 금지. 학생을 평가하기보다 가정 연계의 힌트를 준다.",
     "reasoning": "왜 이 closure_type인지 1~2문장 내부 reasoning"
   }
 }
@@ -313,6 +319,8 @@ ${rebuttalsAndResponses || '(반박 기록이 충분치 않음)'}
       "failed": ["보강하면 좋을 점"]
     },
     "persuasion_hook": "결론적으로 나는 네 주장에 N% 확신이 들었어. 형식의 한 문장 — 위 'Persuasion 훅' 가이드 참고",
+    "learner_summary": "학생용 학습 요약 3-5문장. 강점·보강점 종합. 학습체 어투. raw 점수·헌법 조항·신호 라벨 노출 금지. 비교 표현(또래·이전 자기) 금지.",
+    "parent_summary": "보호자께 드리는 2-3문장. 가정에서의 짧은 대화 제안 1개 포함. 등급·비교 표현 금지. 학생을 평가하기보다 가정 연계의 힌트를 준다.",
     "reasoning": "내가 왜 이 closure_type을 골랐는지 짧게 (1문장 한국어)"
   }
 }
