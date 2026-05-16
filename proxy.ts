@@ -12,7 +12,9 @@ export function proxy(request: NextRequest) {
 
   // admin 경로가 아니면 통과
   const isAdminPath =
-    pathname.startsWith('/admin') || pathname.startsWith('/api/admin');
+    pathname.startsWith('/admin')
+    || pathname.startsWith('/api/admin')
+    || /^\/result\/[^/]+\/details$/.test(pathname);
   if (!isAdminPath) return NextResponse.next();
 
   // 로그인 페이지/엔드포인트는 public
@@ -37,5 +39,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/api/admin/:path*'],
+  matcher: ['/admin/:path*', '/api/admin/:path*', '/result/:sessionId/details'],
 };
