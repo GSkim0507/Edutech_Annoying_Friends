@@ -85,6 +85,7 @@ export interface TurnV3Row {
   signals_json: string | null;
   curriculum_signals_json: string | null;
   weakest_violation_label: string | null;
+  responds_to_turn_id: number | null;
   timestamp: string;
 }
 

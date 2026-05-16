@@ -137,8 +137,8 @@ export function ReportTemplate({ slots }: { slots: ReportSlots }) {
 
           <div className="rb-section" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <div style={{ background: '#ecfeff', border: '1px solid #67e8f9', borderRadius: 6, padding: 10 }}>
-              <div style={{ fontSize: 9, fontWeight: 700, color: '#155e75' }}>🎯 다음 글쓰기 제안</div>
-              <div style={{ fontSize: 9, color: '#164e63', marginTop: 4 }}>{slots.learnerSummary || '(요약 없음)'}</div>
+              <div style={{ fontSize: 9, fontWeight: 700, color: '#155e75' }}>🎯 친구의 최종 한 마디</div>
+              <div style={{ fontSize: 9, color: '#164e63', marginTop: 4 }}>{slots.persuasionHook || slots.agentMessage || '(없음)'}</div>
             </div>
             <div style={{ background: '#fef3c7', border: '1px solid #fde047', borderRadius: 6, padding: 10 }}>
               <div style={{ fontSize: 9, fontWeight: 700, color: '#713f12' }}>👨‍👩‍👧 보호자께</div>

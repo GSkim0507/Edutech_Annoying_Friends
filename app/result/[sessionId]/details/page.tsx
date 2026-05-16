@@ -98,7 +98,10 @@ export default function DetailsPage({ params }: { params: Promise<{ sessionId: s
       <section className="bg-white rounded-2xl border border-stone-200 p-5 mb-6">
         <h2 className="font-bold text-stone-800 mb-3">Closure rationale (raw)</h2>
         <pre className="bg-stone-100 p-3 rounded text-xs overflow-x-auto whitespace-pre-wrap">
-{data.closure ? JSON.stringify(JSON.parse(data.closure.rationale_json), null, 2) : '(없음)'}
+{data.closure ? (() => {
+  try { return JSON.stringify(JSON.parse(data.closure!.rationale_json), null, 2); }
+  catch { return data.closure!.rationale_json; }
+})() : '(없음)'}
         </pre>
       </section>
     </main>
