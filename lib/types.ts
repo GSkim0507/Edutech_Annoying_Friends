@@ -62,6 +62,8 @@ export interface TurnRow {
   calibration_id: number | null;         // NEW
   tone: Tone | null;
   domain: Domain | null;
+  curriculum_signals_json?: string | null;  // NEW 2026-05-18 (pedagogy fix)
+  weakest_violation_label?: string | null;  // NEW 2026-05-18 (pedagogy fix)
   timestamp: string;
 }
 
