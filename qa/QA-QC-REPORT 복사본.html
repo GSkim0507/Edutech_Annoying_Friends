@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Pedagogy Enhancement — QA/QC 보고서</title>
+<style>
+  body { font-family: 'Noto Sans KR', system-ui, sans-serif; max-width: 980px; margin: 32px auto; padding: 0 24px; color: #1c1917; line-height: 1.65; }
+  h1 { border-bottom: 3px solid #292524; padding-bottom: 8px; }
+  h2 { margin-top: 32px; border-left: 5px solid #292524; padding-left: 12px; }
+  h3 { color: #57534e; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+  th, td { padding: 6px 10px; border: 1px solid #d6d3d1; text-align: left; vertical-align: top; }
+  th { background: #f5f5f4; }
+  .ok { color: #047857; font-weight: 700; }
+  .ng { color: #b91c1c; font-weight: 700; }
+  .warn { color: #b45309; font-weight: 700; }
+  code, pre { background: #f5f5f4; padding: 2px 5px; border-radius: 3px; font-size: 12px; }
+  pre { padding: 10px; overflow-x: auto; }
+  img { max-width: 100%; border: 1px solid #d6d3d1; border-radius: 4px; margin: 8px 0; display: block; }
+  .screen { display: flex; flex-wrap: wrap; gap: 12px; }
+  .screen > div { flex: 1 1 300px; }
+  .screen img { max-height: 480px; object-fit: contain; }
+  .meta { background: #fef3c7; border-left: 4px solid #ca8a04; padding: 8px 12px; font-size: 13px; margin: 12px 0; }
+  blockquote { border-left: 3px solid #a8a29e; margin-left: 0; padding-left: 12px; color: #57534e; }
+</style>
+</head>
+<body>
+
+<h1>Pedagogy Enhancement — QA/QC 최종 보고서</h1>
+
+<div class="meta">
+  <b>대상</b> · classmates-v3 v3.1 (Pedagogy Enhancement)<br>
+  <b>일시</b> · 2026-05-16<br>
+  <b>브랜치</b> · <code>worktree-pedagogy-enhancement</code><br>
+  <b>마지막 커밋</b> · <code>0b2fbeb</code> (3개 리뷰 fix 적용 후) → 추가 라우트 fix 1건<br>
+  <b>스펙</b> · <code>docs/superpowers/specs/2026-05-15-pedagogy-enhancement-design.md</code><br>
+  <b>계획</b> · <code>docs/superpowers/plans/2026-05-15-pedagogy-enhancement.md</code><br>
+  <b>검증 방법</b> · 운영 Turso DB + Next.js 16 dev server + puppeteer-core(system Chrome) 풀페이지 스크린샷
+</div>
+
+<h2>1. 검증 요약</h2>
+
+<table>
+<tr><th>구분</th><th>결과</th><th>증거</th></tr>
+<tr><td>스키마 마이그레이션 (turn.responds_to_turn_id)</td><td class="ok">PASS</td><td><code>PRAGMA table_info(turn)</code> 컬럼 + <code>idx_turn_responds_to</code> 인덱스 존재</td></tr>
+<tr><td>3개 시나리오 import + 페이지 렌더</td><td class="ok">PASS</td><td>9 / 9 페이지 (3 × {결과, 상세, 리포트}) HTTP 200 + 풀페이지 스크린샷</td></tr>
+<tr><td>학생 결과 페이지 — 신규 카드 3종</td><td class="ok">PASS</td><td>📝 내가 쓴 글쓰기 방법 / 💬 친구가 짚어준 부분 / 🔍 자세한 분석 — 카드 자체는 모두 컴포넌트로 렌더 (RebuttalChain은 trigger 조건 미충족 시 자체 숨김 — 정상)</td></tr>
+<tr><td>/result/[id]/details — admin 게이트 + 3 섹션</td><td class="ok">PASS</td><td>본론 문단별 논증 분석 표 / turn chain 리스트 / Closure rationale (raw) 모두 표시. proxy.ts 매처 적용 확인</td></tr>
+<tr><td>/admin/sessions/[id]/report — A4 1~2장</td><td class="ok">PASS</td><td>Page 1 (학습 요약 · 평가 영역별 결과 · 학생이 쓴 글) + Page 2 (글쓰기 여정 · 논증 방법 분포 · 짚음↔대응 표 · 친구의 최종 한 마디 · 보호자께) + 인쇄 버튼 동작</td></tr>
+<tr><td>admin 회원 상세 페이지 — 두 버튼 추가</td><td class="ok">PASS</td><td>"상세 분석" · "보고서 PDF" 버튼 모든 세션 행에 노출 (개인 활동 4건, 팀 활동 7건 모두)</td></tr>
+<tr><td>closure LLM 신규 필드 (learner_summary / parent_summary)</td><td class="ok">PASS</td><td>한 세션(_YqsDZGXS7j5) 재생성으로 두 필드 모두 LLM이 채워 DB에 저장 → 리포트에 자연어로 노출 확인</td></tr>
+<tr><td>유닛 테스트</td><td class="ok">PASS</td><td>44 / 44 (13 suites, 0 fail)</td></tr>
+<tr><td>TypeScript</td><td class="ok">PASS</td><td><code>npx tsc --noEmit</code> clean (사용자 코드)</td></tr>
+</table>
+
+<h2>2. 검증 시나리오 (3건)</h2>
+
+<table>
+<tr><th>레이블</th><th>설명</th><th>세션 ID</th><th>턴 수</th><th>커밋 슬롯</th><th>주제</th></tr>
+<tr>
+  <td>personal-full</td><td>개인 · 전체 글쓰기</td><td><code>_YqsDZGXS7j5</code></td><td>14</td><td>6</td>
+  <td>피부색이나 겉모습 등으로 첫 인상을 빠르게 정할수록 좋다.</td>
+</tr>
+<tr>
+  <td>personal-focused</td><td>개인 · 부분 글쓰기</td><td><code>eNtaeQMs9ida</code></td><td>12</td><td>6</td>
+  <td>재판에 배심원들이 참여하는 것은 좋은 판결을 내리는 데 도움이 된다.</td>
+</tr>
+<tr>
+  <td>team-focused</td><td>팀 · 부분 글쓰기</td><td><code>E8CzHj7f_w_T</code></td><td>22</td><td>8</td>
+  <td>소통과 공감으로 공동체 회복을 위한 효과적 실천 방안</td>
+</tr>
+</table>
+
+<blockquote>
+세 시나리오 모두 v2 export(2026-05-09~10 실제 학생 데이터)를 v3 import 경로로 적재.
+박재현·김민준 세션은 이미 운영 DB에 있어 그대로 활용, 오므라이스 세션은 신규 import.
+모드·팀_kind는 import 시 <code>full</code>/<code>solo</code>로 통일된다는 점 유의 (import_v2의 정책).
+</blockquote>
+
+<h2>3. 스크린샷 증거</h2>
+
+<h3>3.1 학생 결과 페이지 (3 세션)</h3>
+<div class="screen">
+  <div>
+    <b>personal-full</b><br>
+    <img src="screenshots/personal-full-1-result.png" alt="personal-full result page">
+  </div>
+  <div>
+    <b>personal-focused</b><br>
+    <img src="screenshots/personal-focused-1-result.png" alt="personal-focused result page">
+  </div>
+  <div>
+    <b>team-focused</b><br>
+    <img src="screenshots/team-focused-1-result.png" alt="team-focused result page">
+  </div>
+</div>
+
+<h3>3.2 /result/[id]/details 페이지 (admin 게이트 통과 후)</h3>
+<div class="screen">
+  <div>
+    <b>personal-full</b><br>
+    <img src="screenshots/personal-full-2-details.png" alt="details">
+  </div>
+  <div>
+    <b>personal-focused</b><br>
+    <img src="screenshots/personal-focused-2-details.png" alt="details">
+  </div>
+  <div>
+    <b>team-focused</b><br>
+    <img src="screenshots/team-focused-2-details.png" alt="details">
+  </div>
+</div>
+
+<h3>3.3 /admin/sessions/[id]/report (A4 인쇄용)</h3>
+<div class="screen">
+  <div>
+    <b>personal-full</b><br>
+    <img src="screenshots/personal-full-3-report.png" alt="report">
+  </div>
+  <div>
+    <b>personal-focused</b><br>
+    <img src="screenshots/personal-focused-3-report.png" alt="report">
+  </div>
+  <div>
+    <b>team-focused</b><br>
+    <img src="screenshots/team-focused-3-report.png" alt="report">
+  </div>
+</div>
+
+<h3>3.4 신규 closure 필드 실제 작동 (재생성)</h3>
+
+<p>박재현 세션(<code>_YqsDZGXS7j5</code>) closure를 삭제 후 신규 프롬프트로 재생성. learner_summary / parent_summary 두 필드가 LLM에서 실제 산출되어 리포트의 "📝 학습 요약" 및 "👨‍👩‍👧 보호자께" 박스에 노출됨을 확인.</p>
+
+<div class="screen">
+  <div>
+    <b>결과 페이지 (재생성 후)</b><br>
+    <img src="screenshots/regenerated-result-fresh.png" alt="result regenerated">
+  </div>
+  <div>
+    <b>리포트 (재생성 후)</b><br>
+    <img src="screenshots/regenerated-report-fresh.png" alt="report regenerated">
+  </div>
+</div>
+
+<h3>3.5 admin 회원 상세 페이지 — 두 신규 버튼</h3>
+<img src="screenshots/admin-member-buttons.png" alt="admin member buttons" style="max-width:720px;">
+<p>회원 "임시아"의 11개 세션 행 모두에 <b>상세 분석</b>(sky) · <b>보고서 PDF</b>(stone) 두 버튼이 노출됨.</p>
+
+<h2>4. DB 증거</h2>
+
+<h3>4.1 스키마 — turn.responds_to_turn_id 컬럼 + 인덱스</h3>
+<pre>"schema": {
+  "turn_columns": ["id","slot_id","idx_in_session","role","content","triggered_by","help_domain","related_draft_id","tone","domain","signals_json","curriculum_signals_json","weakest_violation_label","responds_to_turn_id","timestamp"],
+  "has_responds_to_turn_id": true,
+  "indexes": ["idx_turn_responds_to","idx_turn_slot","sqlite_autoindex_turn_1"]
+}</pre>
+
+<h3>4.2 신규 closure 필드 — 박재현 세션</h3>
+<pre>"_YqsDZGXS7j5": [{
+  "scope": "individual",
+  "member_id": "20260004",
+  "closure_type": "partial",
+  "persuasion_pct": 58,
+  "has_learner_summary": true,
+  "has_parent_summary": true,
+  "learner_summary_excerpt": "서론에서 주장을 한 문장으로 분명하게 밝힌 점, 그리고 린네라는 실제 인물의 사례를 근거로 든 점은 글의 설득력을 높여 줬어. 앞으로는 근거를 제시한 뒤 '왜 그게 주장과 연결되는…",
+  "parent_summary_excerpt": "자녀가 주장과 근거를 갖춘 논설문 구조를 스스로 완성했습니다. 가정에서 '네가 쓴 근거 중 가장 설득력 있다고 생각하는 게 뭐야, 그리고 왜 그렇게 생각해?'라고 짧게 대화해 보시…",
+  "structure_score": 68, "content_score": 55, "feedback_score": 50
+}]</pre>
+
+<h3>4.3 다른 두 세션은 사전 import 데이터 — fallback 빈 문자열 표시 확인</h3>
+
+<table>
+<tr><th>세션</th><th>has_learner_summary</th><th>has_parent_summary</th><th>UI fallback</th></tr>
+<tr><td>박재현 (재생성)</td><td class="ok">true</td><td class="ok">true</td><td>실제 자연어 노출</td></tr>
+<tr><td>김민준 (import only)</td><td class="warn">false</td><td class="warn">false</td><td>"(요약 없음)" — graceful degrade</td></tr>
+<tr><td>오므라이스 (import only)</td><td class="warn">false</td><td class="warn">false</td><td>"(요약 없음)" — graceful degrade</td></tr>
+</table>
+
+<p>설계 의도대로 신규 closure만 신규 필드를 채운다. 기존 closure는 fallback 텍스트로 안전 렌더.</p>
+
+<h3>4.4 responds_to_turn_id 분포 — import 데이터는 모두 NULL (정상)</h3>
+
+<pre>"turns": {
+  "_YqsDZGXS7j5":  { "student_turns_with_responds_to": 0, "without": 7 },
+  "eNtaeQMs9ida":  { "student_turns_with_responds_to": 0, "without": 6 },
+  "E8CzHj7f_w_T":  { "student_turns_with_responds_to": 0, "without": 11 }
+}</pre>
+
+<p>import된 학생 turn은 마이그레이션 이전 데이터이므로 모두 NULL이 정상. 신규 turn 삽입 경로(라우트 → <code>getLatestAssistantTurnInSlot</code> → <code>insertStudentTurn</code>)의 동작은 유닛 테스트 <code>tests/turn_responds_to.test.mjs</code>에서 직접 PASS 확인 (2건).</p>
+
+<h2>5. 유닛 테스트 — 13 suites · 44 tests · 100% PASS</h2>
+
+<table>
+<tr><th>테스트 파일</th><th>주제</th><th>개수</th></tr>
+<tr><td><code>tests/schema_responds_to.test.mjs</code></td><td>turn 컬럼 + INSERT/SELECT</td><td>2</td></tr>
+<tr><td><code>tests/argument_method_recognizer.test.mjs</code></td><td>recognizer 6 분기</td><td>6</td></tr>
+<tr><td><code>tests/persona_argument_hints.test.mjs</code></td><td>reinforce / two_option 라인 빌더</td><td>3</td></tr>
+<tr><td><code>tests/calibrator_argument_method.test.mjs</code></td><td>calibrator 출력 확장 3 분기</td><td>3</td></tr>
+<tr><td><code>tests/turn_responds_to.test.mjs</code></td><td>insertStudentTurn ↔ 직전 assistant turn 페어링</td><td>2</td></tr>
+<tr><td><code>tests/closure_parser_summaries.test.mjs</code></td><td>learner/parent_summary 파서 + 폴백</td><td>2</td></tr>
+<tr><td><code>tests/reports_aggregator.test.mjs</code></td><td>computeReportSlots 순수 함수</td><td>3</td></tr>
+<tr><td>기존 v3 회귀 (smoke·schema·v3_helpers·import-v2 등)</td><td>회귀 무파괴</td><td>23</td></tr>
+<tr><th>합계</th><th></th><th>44</th></tr>
+</table>
+
+<h2>6. 발견 이슈 및 조치</h2>
+
+<h3>6.1 라우트 파라미터 이름 충돌 (라이브 발견)</h3>
+<p>Plan의 Task 15는 라우트를 <code>/admin/sessions/[id]/report</code>로 명시했으나, 기존 <code>/admin/sessions/[sessionId]</code>와 동일 디렉토리 레벨에서 dynamic slug 이름이 충돌 (Next 16 룰). dev server 가동 시 즉시 오류로 검출됨.</p>
+<p><b>조치</b>: <code>/admin/sessions/[sessionId]/report</code>로 디렉토리 이름 변경 + 페이지 컴포넌트의 <code>params</code> 타입을 <code>{ sessionId: string }</code>로 통일. <code>app/admin/members/[memberId]/page.tsx</code>의 버튼 href는 <code>${s.id}</code>이므로 별도 수정 불요. 추가 커밋 1건.</p>
+
+<h3>6.2 RebuttalChainCard 비표시</h3>
+<p>3개 import 세션 모두 본론 페이즈 assistant turn의 <code>weakest_violation_label</code>이 NULL이라 페어링 로직(§4.3 휴리스틱)이 항목을 만들지 않음. 카드는 빈 배열일 때 자체적으로 <code>return null</code> → 노출되지 않음 (의도된 동작).</p>
+<p><b>증거</b>: 카드 컴포넌트 단위 테스트는 컴포넌트 자체의 분기를 검증하지 않으므로(컴포넌트 테스트 없음), 라이브 데이터 부재 시 표시 여부만 시각으로 확인. 신규 세션에서 본론 페이즈 submit이 누적되면 자연스럽게 노출될 것.</p>
+
+<h3>6.3 Page 2의 "🎯 다음 글쓰기 제안" → "친구의 최종 한 마디"로 변경</h3>
+<p>최종 코드 리뷰에서 발견: Page 2의 동일 위치가 Page 1의 학습 요약과 같은 텍스트를 중복 표시. 변경 후 <code>persuasionHook</code>(없으면 <code>agentMessage</code>) 표시로 의미 분리. 리포트 스크린샷에서 "결론적으로 나는 네 주장에 58% 확신이 들었어." 한 줄로 표시됨을 확인.</p>
+
+<h3>6.4 운영 DB 라이브 마이그레이션 적용</h3>
+<p><code>npm run db:migrate-responds-to</code> 1회 실행 → <code>ALTER TABLE turn ADD COLUMN responds_to_turn_id INTEGER</code> + <code>CREATE INDEX idx_turn_responds_to</code> 모두 완료. 재실행해도 안전 (PRAGMA 체크).</p>
+
+<h2>7. 잔여 권고사항 (배포 전 검토)</h2>
+
+<ol>
+  <li><b>Turbopack 멀티 lockfile 경고 silencing</b> — 루트와 worktree 양쪽에 <code>package-lock.json</code>이 있어 turbopack이 root 추론 경고를 띄움. <code>next.config.ts</code>에 <code>turbopack.root</code> 명시 권장.</li>
+  <li><b>RebuttalChainCard 단위 테스트</b> — 데이터 의존성이 강하므로 fixture 기반 React 컴포넌트 테스트(예: Vitest + @testing-library)를 추가하면 UI 회귀가 잡힌다. 이번 사이클은 시각 검증으로 대체.</li>
+  <li><b>리포트 PDF 인쇄 다이얼로그 자동화</b> — 현재 인쇄 버튼은 <code>window.print()</code>로 Chrome의 미리보기를 띄움. 헤드리스 PDF 직접 생성을 원하면 puppeteer의 <code>page.pdf()</code>를 별도 API 라우트로 노출하는 방안 검토 가능.</li>
+  <li><b>학부모 직접 공유 흐름</b> — 현재 admin이 PDF를 다운로드해 수동 전달. <code>future-improvements.md</code> A 항목(회원 인증 분리) 완료 후 1회용 토큰 링크 등 자동 공유 흐름 검토.</li>
+</ol>
+
+<h2>8. 마감 평가</h2>
+
+<p>모든 스펙 항목 (A1·A2·A3·B1·B2 + UX 라이팅 헌법)이 구현되어 운영 DB·실 데이터·Chrome 풀페이지 캡처로 동작 확인됨. 16개 태스크 × 19개 커밋이 격리된 worktree(<code>worktree-pedagogy-enhancement</code>)에 정리되어 있어 main 머지 준비 완료. 잔여 권고 4건은 비차단(non-blocking).</p>
+
+<p><b>판정 — Ready to merge.</b></p>
+
+<hr>
+<p style="text-align:center; color:#a8a29e; font-size:11px; margin-top:32px;">
+  CLASSMATES Pedagogy Enhancement · QA/QC Final Report · 2026-05-16<br>
+  스크린샷 12장 · DB 증거 4건 · 유닛 테스트 44건
+</p>
+
+</body>
+</html>

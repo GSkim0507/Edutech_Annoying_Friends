@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getWorkSession, listSlots, listClosures } from '@/lib/queries_v3';
 import { getSessionOwner } from '@/lib/v3_helpers';
+import { mapTurnRowForApi } from '@/lib/serializers/turn_for_api';
 
 // GET /api/sessions/[id] — 세션 전체 상태 조회 (v3 source, v2-shaped response)
 //
@@ -70,26 +71,10 @@ export async function GET(
         args: slotIds,
       })
     : { rows: [] as Array<Record<string, unknown>> };
-  const turns = turnsR.rows.map((t) => {
-    const meta = slotMeta.get(Number(t.slot_id)) ?? { phase: '', paragraph_idx: 0 };
-    return {
-      id: t.id,
-      session_id: id,
-      idx: t.idx_in_session,
-      phase: meta.phase,
-      paragraph_idx: meta.paragraph_idx,
-      role: t.role,
-      content: t.content,
-      triggered_by: t.triggered_by,
-      help_domain: t.help_domain,
-      related_draft_id: t.related_draft_id,
-      // v3에서 calibration_id는 turn 자체에 흡수됨 → 같은 turn.id를 reference로 노출
-      calibration_id: t.role === 'assistant' && t.signals_json ? t.id : null,
-      tone: t.tone,
-      domain: t.domain,
-      timestamp: t.timestamp,
-    };
-  });
+  // /result·/details 페이지는 turns에서 직접 curriculum_signals_json·weakest_violation_label을
+  // 읽어 카드를 그린다 (calibrations 배열에도 같은 값이 있지만 페이지 컨벤션은 turns 기반).
+  // 두 필드를 빠뜨리면 ArgumentMethodCard·RebuttalChainCard가 빈 화면으로 노출되므로 helper 사용.
+  const turns = turnsR.rows.map((t) => mapTurnRowForApi(t, slotMeta, id));
 
   // calibrations: assistant turn 중 signals_json이 있는 행에서 합성
   const calibrations = turnsR.rows

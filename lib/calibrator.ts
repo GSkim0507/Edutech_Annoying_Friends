@@ -13,7 +13,8 @@ import {
   FIVE_DIMENSIONS,
   dimensionLabel,
   getCurriculumSignalLabel,
-} from './curriculum';
+} from './curriculum.ts';
+import { recognizeArgumentMethod, type RecognizedArgument } from './argument_method_recognizer.ts';
 
 // ──────────────────────────────────────────────────────────
 // Phase-level Dynamic Recalibration (v2)
@@ -40,6 +41,8 @@ export interface CalibrationOutput {
   studentScore: number;
   /** 학생 글이 충분히 됐다 싶을 때 true — 다음 단계 권유 시그널 */
   readyForNext: boolean;
+  /** 본론 페이즈에서 인식된 논증 방법 (그 외 페이즈에서는 null) */
+  recognizedArgumentMethod: RecognizedArgument | null;
 }
 
 /**
@@ -205,6 +208,8 @@ export function calibrate(input: CalibrationInput): CalibrationOutput {
 
   const reason = `composite=${composite.toFixed(2)} (avgEval=${avgEval.toFixed(2)}, curriculumViolations=${cur.violationCount}/${cur.totalChecks}, bodyParaPenalty=${bodyParaPenalty.toFixed(2)}), help=${helpCount}, revisions=${revisionCount}, weakest=${weakestLabel ?? 'n/a'} → ${nextTone}/${nextDomain}, readyForNext=${readyForNext}`;
 
+  const recognizedArgumentMethod = recognizeArgumentMethod(curriculumSignals);
+
   return {
     nextTone,
     nextDomain,
@@ -212,6 +217,7 @@ export function calibrate(input: CalibrationInput): CalibrationOutput {
     reason,
     studentScore: Math.round(composite * 100),
     readyForNext,
+    recognizedArgumentMethod,
   };
 }
 

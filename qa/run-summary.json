@@ -1,0 +1,113 @@
+[
+  {
+    "session": "personal-full",
+    "page": "result",
+    "url": "http://localhost:3000/result/_YqsDZGXS7j5",
+    "file": "/Users/ks.kim/Documents/kks/classmates-v3/.claude/worktrees/pedagogy-enhancement/qa/screenshots/personal-full-1-result.png",
+    "argMethod": true,
+    "rebuttal": false,
+    "details": true,
+    "friend": true,
+    "err404": false
+  },
+  {
+    "session": "personal-full",
+    "page": "details",
+    "url": "http://localhost:3000/result/_YqsDZGXS7j5/details",
+    "file": "/Users/ks.kim/Documents/kks/classmates-v3/.claude/worktrees/pedagogy-enhancement/qa/screenshots/personal-full-2-details.png",
+    "title": true,
+    "paraTable": true,
+    "turnChain": true,
+    "rawJson": true,
+    "err404": false
+  },
+  {
+    "session": "personal-full",
+    "page": "report",
+    "url": "http://localhost:3000/admin/sessions/_YqsDZGXS7j5/report",
+    "file": "/Users/ks.kim/Documents/kks/classmates-v3/.claude/worktrees/pedagogy-enhancement/qa/screenshots/personal-full-3-report.png",
+    "h1": true,
+    "summary": true,
+    "eval": true,
+    "argsP2": true,
+    "parentP2": true,
+    "printBtn": true
+  },
+  {
+    "session": "personal-focused",
+    "page": "result",
+    "url": "http://localhost:3000/result/eNtaeQMs9ida",
+    "file": "/Users/ks.kim/Documents/kks/classmates-v3/.claude/worktrees/pedagogy-enhancement/qa/screenshots/personal-focused-1-result.png",
+    "argMethod": true,
+    "rebuttal": false,
+    "details": true,
+    "friend": true,
+    "err404": false
+  },
+  {
+    "session": "personal-focused",
+    "page": "details",
+    "url": "http://localhost:3000/result/eNtaeQMs9ida/details",
+    "file": "/Users/ks.kim/Documents/kks/classmates-v3/.claude/worktrees/pedagogy-enhancement/qa/screenshots/personal-focused-2-details.png",
+    "title": true,
+    "paraTable": true,
+    "turnChain": true,
+    "rawJson": true,
+    "err404": false
+  },
+  {
+    "session": "personal-focused",
+    "page": "report",
+    "url": "http://localhost:3000/admin/sessions/eNtaeQMs9ida/report",
+    "file": "/Users/ks.kim/Documents/kks/classmates-v3/.claude/worktrees/pedagogy-enhancement/qa/screenshots/personal-focused-3-report.png",
+    "h1": true,
+    "summary": true,
+    "eval": true,
+    "argsP2": true,
+    "parentP2": true,
+    "printBtn": true
+  },
+  {
+    "session": "team-focused",
+    "page": "result",
+    "url": "http://localhost:3000/result/E8CzHj7f_w_T",
+    "file": "/Users/ks.kim/Documents/kks/classmates-v3/.claude/worktrees/pedagogy-enhancement/qa/screenshots/team-focused-1-result.png",
+    "argMethod": true,
+    "rebuttal": false,
+    "details": true,
+    "friend": true,
+    "err404": false
+  },
+  {
+    "session": "team-focused",
+    "page": "details",
+    "url": "http://localhost:3000/result/E8CzHj7f_w_T/details",
+    "file": "/Users/ks.kim/Documents/kks/classmates-v3/.claude/worktrees/pedagogy-enhancement/qa/screenshots/team-focused-2-details.png",
+    "title": true,
+    "paraTable": true,
+    "turnChain": true,
+    "rawJson": true,
+    "err404": false
+  },
+  {
+    "session": "team-focused",
+    "page": "report",
+    "url": "http://localhost:3000/admin/sessions/E8CzHj7f_w_T/report",
+    "file": "/Users/ks.kim/Documents/kks/classmates-v3/.claude/worktrees/pedagogy-enhancement/qa/screenshots/team-focused-3-report.png",
+    "h1": true,
+    "summary": true,
+    "eval": true,
+    "argsP2": true,
+    "parentP2": true,
+    "printBtn": true
+  },
+  {
+    "session": "admin-member",
+    "page": "member-detail",
+    "memberId": "20260001",
+    "url": "http://localhost:3000/admin/members/20260001",
+    "file": "/Users/ks.kim/Documents/kks/classmates-v3/.claude/worktrees/pedagogy-enhancement/qa/screenshots/admin-member-buttons.png",
+    "sangse": true,
+    "report": true
+  }
+]

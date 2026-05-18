@@ -13,6 +13,7 @@ import {
   insertStudentTurn,
   insertAssistantTurn,
   touchWorkSession,
+  getLatestAssistantTurnInSlot,
 } from '@/lib/queries_v3';
 import { getSessionOwner } from '@/lib/v3_helpers';
 import { assertTeamSlotOwned } from '@/lib/slot_guard';
@@ -146,6 +147,7 @@ export async function POST(
   const slot = await findOrCreateSlot(id, slotPhase, slotParaIdx, owner);
 
   const studentIdx = await nextTurnIdx(id);
+  const respondsToTurnId = await getLatestAssistantTurnInSlot(slot.id);
   const studentTurn = await insertStudentTurn({
     slotId: slot.id,
     idxInSession: studentIdx,
@@ -153,6 +155,7 @@ export async function POST(
     triggeredBy: trigger as 'submit' | 'help',
     helpDomain: trigger === 'help' ? (helpDomain ?? undefined) : undefined,
     relatedDraftId: latestDraftId,
+    respondsToTurnId,
   });
   const studentTurnId = studentTurn.id;
 
@@ -187,6 +190,8 @@ export async function POST(
   let signals: Signals = {};
   let curriculumSignals: CurriculumSignals | null = null;
   let readyForNext = false;
+  let recognizedArgumentMethod:
+    | import('@/lib/argument_method_recognizer').RecognizedArgument | null = null;
 
   if (trigger === 'submit' && (latestDraftId !== null || isBodyAllMode)) {
     const evalDraftText = isBodyAllMode ? combinedDraftText : combinedDraftText;
@@ -239,6 +244,7 @@ export async function POST(
     nextDomain = calib.nextDomain;
     weakestViolationLabel = calib.weakestViolationLabel;
     readyForNext = calib.readyForNext;
+    recognizedArgumentMethod = calib.recognizedArgumentMethod;
   } else if (trigger === 'help') {
     // help는 calibrator 안 부름 — 직전 signals turn에서 tone 유지 + helpDomain → domain
     const lastSig = await getLatestSignalsTurn(id);
@@ -303,6 +309,7 @@ export async function POST(
     revisionIdx,
     previousVersion,
     readyForNext,
+    recognizedArgumentMethod,
   });
 
   const lastPriorStudent = priorStudentTurns[priorStudentTurns.length - 1];

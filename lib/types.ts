@@ -62,6 +62,8 @@ export interface TurnRow {
   calibration_id: number | null;         // NEW
   tone: Tone | null;
   domain: Domain | null;
+  curriculum_signals_json?: string | null;  // NEW 2026-05-18 (pedagogy fix)
+  weakest_violation_label?: string | null;  // NEW 2026-05-18 (pedagogy fix)
   timestamp: string;
 }
 
@@ -186,6 +188,10 @@ export interface ClosureRationale {
   feedback_acceptance?: ClosureAxisAssessment;
   /** v3: 학생 글에 대한 친구의 잔여 동의도 — "결론적으로 나는 네 주장에 N% 확신이 들었어" 훅 */
   persuasion_hook?: string;
+  /** v3 신규 — closure 시점 LLM이 생성한 학생용 학습 요약 (3-5문장) */
+  learner_summary?: string;
+  /** v3 신규 — closure 시점 LLM이 생성한 보호자 단락 (2-3문장) */
+  parent_summary?: string;
 
   // 기존 호환 필드 (예전 closure row 표시용)
   passed?: string[];

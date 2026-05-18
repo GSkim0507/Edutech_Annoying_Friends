@@ -401,21 +401,39 @@ function SessionTable({
               <td className="px-3 py-2 text-right text-xs text-stone-500 whitespace-nowrap">
                 {s.started_at.slice(0, 10)}
               </td>
-              <td className="px-3 py-2 text-right space-x-2">
-                <Link
-                  href={`/admin/sessions/${s.id}`}
-                  className="text-xs text-stone-500 hover:text-stone-800"
-                >
-                  상세
-                </Link>
-                {s.status === 'completed' && (
+              <td className="px-3 py-2 text-right">
+                <div className="flex items-center justify-end gap-2 flex-wrap">
                   <Link
-                    href={`/result/${s.id}?from=admin`}
-                    className="text-xs text-amber-700 hover:text-amber-900 font-bold"
+                    href={`/admin/sessions/${s.id}`}
+                    className="text-xs text-stone-500 hover:text-stone-800"
                   >
-                    결과 🎯
+                    상세
                   </Link>
-                )}
+                  {s.status === 'completed' && (
+                    <Link
+                      href={`/result/${s.id}?from=admin`}
+                      className="text-xs text-amber-700 hover:text-amber-900 font-bold"
+                    >
+                      결과 🎯
+                    </Link>
+                  )}
+                  <a
+                    href={`/result/${s.id}/details`}
+                    target="_blank"
+                    rel="noopener"
+                    className="rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 px-3 py-1 text-xs font-bold"
+                  >
+                    상세 분석
+                  </a>
+                  <a
+                    href={`/admin/sessions/${s.id}/report`}
+                    target="_blank"
+                    rel="noopener"
+                    className="rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-800 px-3 py-1 text-xs font-bold"
+                  >
+                    보고서 PDF
+                  </a>
+                </div>
               </td>
             </tr>
           ))}

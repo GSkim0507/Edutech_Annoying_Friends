@@ -514,13 +514,14 @@ export interface InsertStudentTurnInput {
   triggeredBy: V3TriggeredBy;
   helpDomain?: V3HelpDomain;
   relatedDraftId?: number | null;
+  respondsToTurnId?: number | null;
 }
 
 export async function insertStudentTurn(input: InsertStudentTurnInput): Promise<TurnV3Row> {
   const r = await db.execute({
     sql: `INSERT INTO turn(slot_id, idx_in_session, role, content, triggered_by,
-                           help_domain, related_draft_id, timestamp)
-          VALUES (?, ?, 'student', ?, ?, ?, ?, ?) RETURNING *`,
+                           help_domain, related_draft_id, responds_to_turn_id, timestamp)
+          VALUES (?, ?, 'student', ?, ?, ?, ?, ?, ?) RETURNING *`,
     args: [
       input.slotId,
       input.idxInSession,
@@ -528,6 +529,7 @@ export async function insertStudentTurn(input: InsertStudentTurnInput): Promise<
       input.triggeredBy,
       input.helpDomain ?? null,
       input.relatedDraftId ?? null,
+      input.respondsToTurnId ?? null,
       now(),
     ],
   });
@@ -576,6 +578,17 @@ export async function listTurns(slotId: number): Promise<TurnV3Row[]> {
     args: [slotId],
   });
   return r.rows as unknown as TurnV3Row[];
+}
+
+/** 슬롯 내 가장 최근 assistant turn id. 없으면 null. */
+export async function getLatestAssistantTurnInSlot(slotId: number): Promise<number | null> {
+  const r = await db.execute({
+    sql: `SELECT id FROM turn WHERE slot_id = ? AND role = 'assistant'
+          ORDER BY idx_in_session DESC LIMIT 1`,
+    args: [slotId],
+  });
+  if (r.rows.length === 0) return null;
+  return Number(r.rows[0].id);
 }
 
 export async function nextTurnIdx(workSessionId: string): Promise<number> {
